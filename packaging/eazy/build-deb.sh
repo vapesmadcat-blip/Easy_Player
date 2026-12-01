@@ -23,7 +23,7 @@ for required in dpkg-deb install gzip sha256sum; do
     }
 done
 
-for required_file in "$SRC_DIR/eazy" "$SRC_DIR/VERSION" "$SRC_DIR/eazy-index.py" "$SRC_DIR/eazy-convert-m3u.py" "$SRC_DIR/eazy-live-watch.py" "$SRC_DIR/full.c" "$SRC_DIR/eazy-notes-editor" "$SRC_DIR/eazy-tor" "$SRC_DIR/eazy-ai.py" "$SRC_DIR/eazy-yt-stream" "$SRC_DIR/eazy.desktop" "$SRC_DIR/eazy.1" "$SRC_DIR/README.md" "$SRC_DIR/README_BETA_5.2.0.md" "$SRC_DIR/CHANGELOG.md" "$SRC_DIR/EAZY_EXPLICADO.md" "$SRC_DIR/GUIA_RAPIDO.md" "$HELP_TXT" "$HELP_HTML" "$SRC_DIR/migrate_eazy_lists.py" "$DEBIAN_DIR/control" "$DEBIAN_DIR/changelog" "$DEBIAN_DIR/copyright"; do
+for required_file in "$SRC_DIR/eazy" "$SRC_DIR/VERSION" "$SRC_DIR/eazy-index.py" "$SRC_DIR/eazy-convert-m3u.py" "$SRC_DIR/eazy-live-watch.py" "$SRC_DIR/full.c" "$SRC_DIR/eazy-notes-editor" "$SRC_DIR/eazy-tor" "$SRC_DIR/eazy-ai.py" "$SRC_DIR/eazy-yt-stream" "$SRC_DIR/eazy.desktop" "$SRC_DIR/eazy.1" "$SRC_DIR/README.md" "$SRC_DIR/README_BETA_5.3.0.md" "$SRC_DIR/CHANGELOG.md" "$SRC_DIR/EAZY_EXPLICADO.md" "$SRC_DIR/GUIA_RAPIDO.md" "$HELP_TXT" "$HELP_HTML" "$SRC_DIR/migrate_eazy_lists.py" "$DEBIAN_DIR/control" "$DEBIAN_DIR/changelog" "$DEBIAN_DIR/copyright"; do
     [ -f "$required_file" ] || {
         printf 'Erro: arquivo necessário não encontrado: %s\n' "$required_file" >&2
         exit 1
@@ -57,7 +57,7 @@ install -m 0755 "$SRC_DIR/eazy-yt-stream" "$PKGROOT/usr/lib/eazy/eazy-yt-stream"
 install -m 0755 "$SRC_DIR/eazy-yt-stream" "$PKGROOT/usr/bin/eazy-yt-stream"
 install -m 0644 "$SRC_DIR/eazy.desktop" "$PKGROOT/usr/share/applications/eazy.desktop"
 install -m 0644 "$SRC_DIR/README.md" "$PKGROOT/usr/share/doc/$PACKAGE/README.md"
-install -m 0644 "$SRC_DIR/README_BETA_5.2.0.md" "$PKGROOT/usr/share/doc/$PACKAGE/README_BETA_5.2.0.md"
+install -m 0644 "$SRC_DIR/README_BETA_5.3.0.md" "$PKGROOT/usr/share/doc/$PACKAGE/README_BETA_5.3.0.md"
 install -m 0644 "$SRC_DIR/CHANGELOG.md" "$PKGROOT/usr/share/doc/$PACKAGE/CHANGELOG.md"
 install -m 0644 "$SRC_DIR/EAZY_EXPLICADO.md" "$PKGROOT/usr/share/doc/$PACKAGE/EAZY_EXPLICADO.md"
 install -m 0644 "$SRC_DIR/GUIA_RAPIDO.md" "$PKGROOT/usr/share/doc/$PACKAGE/GUIA_RAPIDO.md"

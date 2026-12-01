@@ -78,6 +78,50 @@ class SQLiteTempListsTest(unittest.TestCase):
         self.assertIn(b"migrate_eazy_lists.py --apply", result.stderr)
         self.assertEqual(legacy_file.read_bytes(), original)
 
+    def test_drop_removes_only_app_created_custom_list(self) -> None:
+        self.run_indexer("--list-init", "--legacy-dir", str(self.legacy))
+        self.run_indexer("--list-create", "Favorites")
+        self.run_indexer("--list-create", "Other list")
+        media = self.root / "media.mkv"
+        media.write_bytes(b"keep media")
+        path = str(media).encode() + b"\0"
+        self.run_indexer("--list-append0", "Favorites", data=path)
+        self.run_indexer("--list-append0", "Other list", data=path)
+
+        dropped = self.run_indexer("--list-drop", "Favorites")
+        self.assertEqual(dropped.stdout, b"1\n")
+        self.assertTrue(media.is_file(), "dropping a list must never delete its media files")
+        missing = self.run_indexer("--list-count", "Favorites", ok=False)
+        self.assertIn("não está registrada".encode(), missing.stderr)
+        self.assertEqual(self.run_indexer("--list-export", "Other list").stdout, path.rstrip(b"\0") + b"\n")
+
+    def test_drop_protects_fixed_queues_and_allows_internal_last_search_to_recreate(self) -> None:
+        self.run_indexer("--list-init", "--legacy-dir", str(self.legacy))
+        fixed = self.run_indexer("--list-drop", "temp_playlist_1", ok=False)
+        self.assertIn(b"filas fixas n\xc3\xa3o podem ser exclu\xc3\xaddas", fixed.stderr)
+        self.assertEqual(self.run_indexer("--list-count", "temp_playlist_1").stdout, b"0\n")
+
+        self.run_indexer("--list-last-search-replace0", data=b"/tmp/old-result\0")
+        self.assertEqual(self.run_indexer("--list-drop", "eazy_internal_last_search").stdout, b"1\n")
+        self.run_indexer("--list-last-search-replace0", data=b"/tmp/new-result\0")
+        self.assertEqual(self.run_indexer("--list-export", "eazy_internal_last_search").stdout, b"/tmp/new-result\n")
+
+    def test_drop_refuses_legacy_source_and_preserves_it(self) -> None:
+        self.run_indexer("--list-init", "--legacy-dir", str(self.legacy))
+        source = self.legacy / "temp_playlist_custom_LegacyList"
+        original = b"/legacy/media.mkv\n"
+        source.write_bytes(original)
+        self.run_indexer("--list-create", "LegacyList")
+        with sqlite3.connect(self.db) as db:
+            db.execute(
+                "UPDATE eazy_list_migrations SET source_file=? WHERE table_name=?",
+                (str(source), "LegacyList"),
+            )
+        dropped = self.run_indexer("--list-drop", "LegacyList", ok=False)
+        self.assertIn(b"arquivo legado", dropped.stderr)
+        self.assertEqual(source.read_bytes(), original)
+        self.assertEqual(self.run_indexer("--list-count", "LegacyList").stdout, b"0\n")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

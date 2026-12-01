@@ -74,6 +74,7 @@ class SQLiteListingSourceTest(unittest.TestCase):
             capture_output=True,
             text=True,
         )
+        self.db.write_bytes(b"not a valid SQLite database")
         result = self.shell()
         self.assertNotEqual(result.returncode, 0)
         self.assertNotIn("FIND_FALLBACK_USED", result.stdout)

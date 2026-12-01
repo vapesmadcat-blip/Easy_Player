@@ -1,3 +1,67 @@
+## 5.3.0 rev.17 — instruções de instalação e pacote para teste
+
+- Corrige o bloco manual de instalação: entra primeiro na pasta de fontes do usuário no WSL, baixa ali o pacote e checksum, valida o checksum e só então instala.
+- Alinha o nome/versão do pacote Debian (`eazy_5.3.0_all.deb`) com os URLs da pré-release `v5.3.0` para teste de instalação.
+- Atualiza os rótulos de revisão para rev.17.
+
+## 5.3.0 rev.16 — cancelamento imediato da leitura da árvore
+
+- A montagem da árvore roda em processo separado; Esc pode ser lido enquanto os diretórios estão sendo consultados.
+- Esc encerra o processo de leitura (incluindo subprocessos de ordenação) e fecha o painel sem aguardar a varredura.
+- Mostra o estado “Lendo diretórios... Esc cancela imediatamente” e mantém a pasta atual sem alterações ao cancelar.
+
+## 5.3.0 rev.15 — menu Ctrl+P mais limpo
+
+- Oculta os códigos internos de navegação (`manage-sql`, `dir`, `c:...`) sem alterar o retorno usado pelo programa.
+- Remove o caminho absoluto da descrição do diretório atual e reduz as dimensões do diálogo para uma apresentação mais compacta.
+- Mantém o gerenciamento como primeiro item e a ordem principal de listas solicitada.
+
+## 5.3.0 rev.14 — ordenação do menu Ctrl+P
+
+- Mantém **Zerar/apagar uma lista SQL** como primeiro item.
+- Coloca **Última pesquisa** imediatamente depois de **Histórico**; diretório, filas 1–3 e seleção global ficam no grupo principal, antes de duplicados e listas personalizadas.
+- Atualiza a ajuda e adiciona teste de regressão para a ordem dos itens.
+
+## 5.3.0 rev.13 — acesso visível ao gerenciamento de listas
+
+- Ctrl+P agora mostra **Zerar/apagar uma lista SQL** como primeira opção, para não ficar escondida após muitas listas.
+- O seletor de listas permite abrir uma lista e escolher entre limpar o conteúdo ou excluir a tabela; a confirmação mantém os arquivos físicos intactos.
+
+## 5.3.0 rev.12 — gerenciamento de listas e consulta direta indexada
+
+- Ctrl+P: ações confirmadas para limpar o conteúdo ou excluir listas SQL elegíveis; filas fixas e listas legadas protegidas continuam preservadas. Nenhum arquivo de mídia é removido por essas ações.
+- Consulta direta ao entrar em diretórios: troca da verificação recursiva do catálogo por checagem indexada de caminho/pasta-pai; diretórios vazios existentes também são consultáveis.
+- Sem watcher ativo, a sincronização normal continua proporcional às entradas imediatas da pasta corrente; navegar não percorre recursivamente a árvore.
+
+## 5.3.0 rev.11 — inicialização sem filas/listas SQL
+- Adiciona `--no-lists`, que pula `--list-init` e a leitura das filas persistentes; cria apenas arquivos temporários vazios para compatibilidade. As filas persistentes não são apagadas e ficam indisponíveis até reiniciar sem a opção.
+- Mantém sessão e seleção persistentes, sem ativar o modo anônimo `--ignore`; também não grava a lista SQLite de Última pesquisa nesta execução.
+- Documenta o modo e adiciona testes que confirmam que o bootstrap não chama o indexador SQL nem carrega o conteúdo das filas.
+## 5.3.0 rev.10 — filtro em memória na árvore
+- Cacheia nomes, tipos e vínculos com os diretórios ancestrais quando a árvore é carregada. Digitar, apagar e limpar reaplicam o filtro sobre o snapshot em memória, sem reler diretórios, chamar `stat` ou iniciar subshells.
+- A árvore é reconstruída ao trocar a pasta, o modo de ordenação ou o estado do F4; com F4 ligado, a leitura de arquivos ocorre nessa carga e é reutilizada nas teclas seguintes.
+- Mantém o filtro limitado ao painel e conserva o comportamento de ordenação local da rev.8 e do filtro introduzido na rev.9.
+## 5.3.0 rev.9 — filtro local no navegador em árvore
+- Digitar no painel filtra nomes de diretórios sem alterar o filtro/lista principal; Backspace apaga um caractere e Ctrl+U limpa. A comparação não diferencia maiúsculas/minúsculas e mantém os ancestrais dos resultados.
+- Com F4 ligado, a busca inclui nomes de arquivos; com F4 desligado, considera apenas diretórios. Os arquivos exibidos continuam usando a ordenação local ativa da árvore.
+- Mantém a herança de ordenação e os modos locais introduzidos na rev.8.
+## 5.3.0 rev.8 — ordenação local no navegador em árvore
+- Ao abrir a árvore, a ordenação ativa da lista principal é herdada; o modo `data` herdado espelha a lista pelo mtime.
+- Na árvore, F1 ordena por tamanho, F2 por nome e Ctrl+T pelo último acesso (atime), sem alterar a ordenação global; F4 alterna a exibição de arquivos usando a ordenação local.
+- Atualiza os Helps, a man page, o instalador beta, a revisão dos pacotes e os testes para rev.8; mantém os artefatos rev.7 como histórico.
+## 5.3.0 rev.7 — identificação de versão na interface
+
+- Corrige a revisão exibida por `eazy --version`, pelo rótulo inferior do FZF, pela sessão salva e pelos materiais do pacote.
+- O rodapé mantém o caminho/estado do item focado junto da versão; o fallback para fzf antigo também mostra a etiqueta.
+- Sincroniza Help, man page, instalador beta, Makefile e metadados Debian para rev.7.
+
+## 5.3.0 rev.1 — navegador em árvore de diretórios
+
+- No navegador principal, setas **esquerda** e **direita** abrem um painel de árvore de diretórios (sem dependência de fzf/dialog/tree).
+- Na árvore: ↑/↓ move, → entra na pasta, ← sobe ao pai, **Enter** confirma e o eazy navega para essa pasta, **Esc** (ou q) cancela e volta à lista normal sem mudar de pasta.
+- Base: 5.2.0 rev.56. Versão passa a **5.3.0**.
+
+
 ## 5.2.0 rev.56 — filesystem correto no indicador HD
 
 - O cabeçalho consulta o filesystem que contém a pasta atualmente navegada, passando seu caminho absoluto a `df`; em WSL, navegar em `/mnt/c/...` consulta o mount de `/mnt/c`, enquanto `/home/...` consulta o filesystem de `/home`.

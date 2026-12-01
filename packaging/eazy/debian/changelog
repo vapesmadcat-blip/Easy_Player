@@ -1,357 +1,64 @@
-eazy (5.2.0~rev56) UNRELEASED; urgency=medium
+eazy (5.3.0) UNRELEASED; urgency=medium
+  * Correct the manual WSL download location and align the Debian package name with the v5.3.0 test release.
+  * Prepare the rev.17 package for installation testing.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Tue, 01 Dec 2026 17:11:00 -0300
 
-  * Update the tested main-branch build to revision 56.
-  * Ship the live filesystem monitor, its full.c watcher, and the M3U converter.
-  * Refresh embedded and static help, installer scripts, manual, and package contents.
+eazy (5.3.0~rev16) UNRELEASED; urgency=medium
+  * Make directory-tree scans interruptible with Esc while loading.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Mon, 30 Nov 2026 17:44:00 -0300
+eazy (5.3.0~rev15) UNRELEASED; urgency=medium
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Fri, 27 Nov 2026 18:08:00 -0300
+  * Hide internal tags and shorten the Ctrl+P menu for a cleaner display.
 
-eazy (5.2.0) stable; urgency=medium
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 29 Nov 2026 09:32:00 -0300
 
-  * Move persistent queues and custom lists from legacy text files to individual SQLite tables.
-  * Ship a separate list migrator with preview, database backup and preservation of the legacy files.
-  * Use batch metadata lookup, incremental directory synchronization and SQL-backed list maintenance.
-  * Keep the 5.1.3 SQLite history migration and fix the logical list name shown in the playlist header.
-  * Refresh CLI help, HTML/TXT help, man page, installers and distribution artifacts for 5.2.0.
+eazy (5.3.0~rev14) UNRELEASED; urgency=medium
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Mon, 16 Nov 2026 23:13:22 +0000
+  * Keep list management first and place Last Search immediately after History in Ctrl+P.
 
-eazy (5.1.3) stable; urgency=medium
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 29 Nov 2026 06:40:00 -0300
 
-  * Read the preserved legacy history file directly, without shell newline/NUL translation.
-  * Rebuild the history table after the migration marker is removed; preserve the original source.
-  * Route Ctrl+G and Ctrl+P through the same first-use history migration guard and query SQLite rows.
-  * Restore the eazy --stream launcher and ship eazy-index.py with package and local installers.
+eazy (5.3.0~rev13) UNRELEASED; urgency=medium
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Mon, 16 Nov 2026 12:00:00 -0300
+  * Show clear/delete list management as the first Ctrl+P item.
 
-eazy (5.0.0) stable; urgency=medium
-  * Use the reviewed easiea base with selection, export and maintenance improvements.
-  * Add the eazy-yt-stream center with persistent searches, favorites, durations and pagination.
-  * Install and expose the stream, AI, notes editor and torrent companion scripts without hardcoded user-home paths.
-  * Update CLI help, embedded manual, package metadata and release documentation.
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 25 Oct 2026 21:30:00 -0300
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 29 Nov 2026 06:39:00 -0300
 
-eazy (4.5.0) stable; urgency=medium
+eazy (5.3.0~rev12) UNRELEASED; urgency=medium
 
-  * Promote the reviewed Easy 4.5.0 build as the default executable.
-  * Include the maintained eazy-notes-editor in the release package.
+  * Add confirmed Ctrl+P actions to clear or delete eligible SQL lists.
+  * Use indexed path/parent checks for direct directory queries.
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 24 Oct 2026 01:55:00 -0300
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 29 Nov 2026 01:30:00 -0300
 
-eazy (4.1.7) unstable; urgency=medium
+eazy (5.3.0~rev11) UNRELEASED; urgency=medium
+  * Add --no-lists to skip SQL queue/list initialization while preserving other session persistence.
+  * Keep persistent lists untouched and disable list actions for that run.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 28 Nov 2026 15:07:00 -0300
 
-  * Treat Ctrl-H playlist queries as literal text with grep -F.
-  * Prevent warnings when the query begins with ?, *, or other regex characters.
+eazy (5.3.0~rev10) UNRELEASED; urgency=medium
+  * Cache tree names, types and parent indices at load time.
+  * Refilter in memory on keystrokes instead of rescanning directories or calling stat.
+  * Rebuild the snapshot only after root, sort mode or F4 state changes.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 28 Nov 2026 14:25:00 -0300
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 26 Sep 2026 15:10:00 +0000
+eazy (5.3.0~rev9) UNRELEASED; urgency=medium
+  * Add a tree-local, case-insensitive name filter; Backspace removes and Ctrl+U clears.
+  * Search files only when F4 is enabled; otherwise search directory names only.
+  * Preserve tree-local sorting, inherited ordering and the unchanged main-list filter.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 28 Nov 2026 14:02:00 -0300
 
-eazy (4.1.6) unstable; urgency=medium
+eazy (5.3.0~rev8) UNRELEASED; urgency=medium
+  * Inherit the main Eazy sort mode when opening the directory tree; allow tree-local size, name and last-access sorting.
+  * Keep Ctrl+T access-time sorting local to the tree and leave the main-list ordering unchanged.
+  * Update embedded and static Help, version metadata and tests for rev.8.
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 28 Nov 2026 13:57:00 -0300
 
-  * Remove the unsupported fzf delete key alias that produced repeated warnings.
-  * Document AI in its actual F9 menu location instead of Ctrl-K.
+eazy (5.3.0~rev7) UNRELEASED; urgency=medium
 
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 24 Sep 2026 00:35:00 +0000
+  * Correct version/revision display: 5.3.0 rev.7 in the fzf footer and --version output.
+  * Directory tree navigator via left/right arrows; Esc cancels and Enter confirms.
+  * Esc cancels tree view; Enter confirms and navigates to the chosen folder.
+  * Based on 5.2.0 rev.56 codebase.
 
-eazy (4.1.5) unstable; urgency=medium
-
-  * Normalize del/delete reports from fzf and use the persisted focused path as fallback.
-  * Keep DEL cursor-only while preserving SHIFT+DEL selection scope behavior.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 24 Sep 2026 00:25:00 +0000
-
-eazy (4.1.4) unstable; urgency=medium
-
-  * Make DEL remove only the focused item from the active list or queue.
-  * Keep SHIFT+DEL as the selection action with an explicit local/global prompt.
-  * Preserve playlist and queue files while writing their updated contents.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 24 Sep 2026 00:15:00 +0000
-
-eazy (4.1.3) unstable; urgency=medium
-
-  * Ship eazy-tor and eazy-ai.py in the Debian package and global PATH.
-  * Document eazy-tor and AI usage in interactive, TXT, and HTML help.
-  * Persist the focused fzf item before DEL so playlist and queue removal targets the visible item.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 24 Sep 2026 00:05:00 +0000
-
-eazy (4.1.2) unstable; urgency=medium
-
-  * Expand the HTML help with shortcuts, list behavior, media, downloads, CLI commands, and maintenance.
-  * Improve responsive spacing and navigation across wide and narrow screens.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 23 Sep 2026 23:55:00 +0000
-
-eazy (4.1.1) unstable; urgency=medium
-
-  * Add the complete expanded help as TXT and responsive HTML documentation.
-  * Keep the interactive F10 help and release documentation synchronized.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 23 Sep 2026 23:45:00 +0000
-
-eazy (4.1) unstable; urgency=medium
-
-  * Fix DEL removal from download queues, including the last item and URLs with regex characters.
-  * Keep playlist and queue deletion wording explicit and contextual in the fzf header.
-  * Surface F10 help consistently across download, playlist, history, and queue views.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 23 Sep 2026 23:30:00 +0000
-
-eazy (3.2.3) unstable; urgency=medium
-
-  * Promote the tested eazy-3.2.3 base.
-  * Install executable copies and compatibility links for all requested whereis paths.
-  * Include the eazy(1) manual in the Debian package.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 10 Sep 2026 00:00:00 +0000
-
-eazy (3.2.2) unstable; urgency=medium
-
-  * Make Ctrl+A select only items visible under the active filter.
-  * Preserve global selections from other directories.
-  * Publish the 3.2.2 Debian package.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sun, 06 Sep 2026 21:00:00 +0000
-
-eazy (3.0-77) unstable; urgency=medium
-
-  * Make normal-browser selection global across directories.
-  * Keep Ctrl-A, Ctrl-R and Ctrl-X scoped to direct files in the current directory.
-  * Make Enter execute only the cursor item and Alt-Enter execute the accumulated selection.
-  * Add explicit S/N confirmation for clearing the global selection.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Fri, 29 Aug 2026 00:30:00 +0000
-
-eazy (3.0-58) unstable; urgency=medium
-
-
-
-  * Add configurable cleanup age, preview, and final confirmation before deletion.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Fri, 29 Aug 2026 00:00:00 +0000
-
-eazy (3.0-57) unstable; urgency=medium
-
-  * Fix Ctrl-S to save the currently open temporary playlist instead of queue 1.
-  * Add centralized active-playlist resolution and regression coverage.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Thu, 28 Aug 2026 22:00:00 +0000
-
-eazy (3.0-56) unstable; urgency=medium
-
-  * Add illustrated integrity validation for playlists, temporary lists and saved searches.
-  * Remove obsolete M3U validation action entry.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 21:30:00 +0000
-
-eazy (3.0-40) unstable; urgency=medium
-
-  * Add direct maintenance mode with eazy -m.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 20:30:00 +0000
-
-eazy (3.0-39) unstable; urgency=medium
-
-  * Add selective cleanup manager for eazy application data.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 19:30:00 +0000
-
-eazy (3.0-38) unstable; urgency=medium
-
-  * Fix live ESC detection during find and grep search operations.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 18:30:00 +0000
-
-eazy (3.0-37) unstable; urgency=medium
-
-  * Cancel active find and grep processes when Esc is pressed during search.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 17:30:00 +0000
-
-eazy (3.0-36) unstable; urgency=medium
-
-  * Add Esc cancellation for searches, readers, previews and dialogs.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 16:30:00 +0000
-
-eazy (3.0-35) unstable; urgency=medium
-
-  * Save frozen search results and add explicit remake control.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 15:30:00 +0000
-
-eazy (3.0-34) unstable; urgency=medium
-
-  * Expand project documentation with the complete feature and workflow reference.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 14:30:00 +0000
-
-eazy (3.0-33) unstable; urgency=medium
-
-  * Complete installer dependencies and initialize all user directories.
-  * Add the explanatory project guide.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 13:30:00 +0000
-
-eazy (3.0-32) unstable; urgency=medium
-
-  * Make directories visibly distinct from media files in temporary lists.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 12:30:00 +0000
-
-eazy (3.0-31) unstable; urgency=medium
-
-  * Hide internal custom-list identifiers in the Insert menu.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 12:00:00 +0000
-
-eazy (3.0-30) unstable; urgency=medium
-
-  * Preserve temporary-list context when entering and leaving directories.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 11:30:00 +0000
-
-eazy (3.0-29) unstable; urgency=medium
-
-  * Treat directories correctly in temporary lists and playlists.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 11:00:00 +0000
-
-eazy (3.0-28) unstable; urgency=medium
-
-  * Make Tab select the current item and advance to the next.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 10:30:00 +0000
-
-eazy (3.0-27) unstable; urgency=medium
-
-  * Fix directory selection and live selected-byte totals.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 10:00:00 +0000
-
-eazy (3.0-26) unstable; urgency=medium
-
-  * Show custom temporary list names and item counts without internal labels.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 09:30:00 +0000
-
-eazy (3.0-25) unstable; urgency=medium
-
-  * Show every named temporary list in Insert and Ctrl-P using its real name.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 09:00:00 +0000
-
-eazy (3.0-24) unstable; urgency=medium
-
-  * Include custom temporary lists in the Ctrl-P cycle.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 08:30:00 +0000
-
-eazy (3.0-23) unstable; urgency=medium
-
-  * Add named saved searches and custom temporary lists from Insert.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 08:00:00 +0000
-
-eazy (3.0-22) unstable; urgency=medium
-
-  * Restore cursor position on all previous-directory return paths.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 07:30:00 +0000
-
-eazy (3.0-21) unstable; urgency=medium
-
-  * Add terminal bell on directory changes and error dialogs.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 07:00:00 +0000
-
-eazy (3.0-20) unstable; urgency=medium
-
-  * Restore saved cursor position when returning to the previous directory.
-  * Keep parent navigation positioned at the top `..` entry.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 06:30:00 +0000
-
-eazy (3.0-19) unstable; urgency=medium
-
-  * Clear filter and reset cursor to parent entry on directory changes while preserving selection.
-  * Persist last copy and move destinations.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 06:00:00 +0000
-
-eazy (3.0-17) unstable; urgency=medium
-
-  * Persist the last note edited by the bundled visual notes editor.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 04:30:00 +0000
-
-eazy (3.0-16) unstable; urgency=medium
-
-  * Replace Vim-based notes editing with the bundled visual Bash mini editor.
-  * Preserve Ctrl-N, Ctrl-S, Esc, Enter, Backspace and notes management shortcuts.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 03:30:00 +0000
-
-eazy (3.0-15) unstable; urgency=medium
-
-  * Add compact centered notes menu with delete, rename, and export shortcuts.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 03:00:00 +0000
-
-eazy (3.0-14) unstable; urgency=medium
-
-  * Add quick notes editor with Ctrl-N, Alt-N, Esc save/exit, and last-note persistence.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Wed, 26 Aug 2026 02:30:00 +0000
-
-eazy (3.0-13) unstable; urgency=medium
-
-  * Route PDF files to the reader/conversion dialog before the media player.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Tue, 25 Aug 2026 21:00:00 +0000
-
-eazy (3.0-12) unstable; urgency=medium
-
-  * Restore the expanded F10 help screen and add Esc to leave recursive search.
-  * Add progress feedback for duplicate discovery and HD analysis/cleanup.
-  * Add CPU temperature monitoring to the Ctrl-K maintenance menu.
-  * Ask for sudo credentials before privileged operations and restore terminal state.
-  * Keep DRY-RUN status visible in maintenance screens.
-  * Add PDF reader and converters without adding a menu D option; PDF opens via Enter.
-
- -- vapesmadcat-blip <vapesmadcat-blip@users.noreply.github.com>  Tue, 25 Aug 2026 20:00:00 +0000
-
-eazy (3.0-9) unstable; urgency=medium
-
-  * Keep duplicate selections in a dedicated temporary list across fzf redraws.
-  * Make Ctrl-R invert the current duplicate selection instead of selecting all.
-  * Preserve F12 one-per-group selection, Tab/Space toggling, Ctrl-A, and Ctrl-X
-    through the same persistent selection state.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 22 Aug 2026 00:00:00 -0300
-
-eazy (3.0-8) unstable; urgency=medium
-
-  * Mark automatically selected duplicate representatives with a visible checkmark.
-  * Show the selected item count and aggregate byte total in the Duplicados header.
-  * Keep the same totals synchronized when Ctrl-R selects all duplicate rows.
-  * Preserve F12 as the automatic one-per-group shortcut and Tab as manual selection.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 22 Aug 2026 00:00:00 -0300
-
-eazy (3.0-7) unstable; urgency=medium
-
-  * Move automatic duplicate-group selection from F11 to F12 because
-    terminal emulators commonly reserve F11 for fullscreen.
-  * Keep F11 available to the terminal and preserve Tab for manual marking.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 22 Aug 2026 00:00:00 -0300
-
-eazy (3.0-6) unstable; urgency=medium
-
-  * Add F11 in Duplicados to select one existing file from each duplicate group.
-  * Keep Tab, Space, Ctrl-A, Ctrl-X, and Ctrl-R available for manual selection.
-  * Show the number of automatically selected representatives in the header.
-
- -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 22 Aug 2026 00:00:00 -0300
+ -- eazy contributors <vapesmadcat-blip@users.noreply.github.com>  Sat, 28 Nov 2026 13:47:00 -0300

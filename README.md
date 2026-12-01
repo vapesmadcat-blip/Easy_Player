@@ -1,8 +1,8 @@
-# Easy Player 5.2.0
+# Easy Player 5.3.0
 
 Navegador e reprodutor multimídia no terminal, com seleção persistente, filas e listas temporárias SQLite, histórico SQLite, downloads, manutenção, IA, editor de notas, torrents e Central de streaming.
 
-**Canal atual:** a branch `main` contém a versão beta testada **5.2.0 rev.56**. A tag/release `v5.2.0` e o instalador Debian abaixo permanecem na versão estável publicada; a atualização desta branch não substitui nem sobrescreve essa release. Para obter a beta em `~/.local/bin`, use `install-eazy-pronto.sh`.
+**Canal atual:** a branch `main` contém a versão beta para teste **5.3.0 rev.17**. A release `v5.3.0` é publicada como pré-lançamento para instalar e testar o pacote Debian desta revisão. Para obter a beta em `~/.local/bin`, use `install-eazy-pronto.sh`.
 
 ## Executar sem instalação
 
@@ -17,13 +17,16 @@ curl -fsSL https://raw.githubusercontent.com/vapesmadcat-blip/Easy_Player/main/i
 Instalação manual pelo pacote Debian:
 
 ```bash
-curl -fLO https://github.com/vapesmadcat-blip/Easy_Player/releases/download/v5.2.0/eazy_5.2.0_all.deb
-curl -fLO https://github.com/vapesmadcat-blip/Easy_Player/releases/download/v5.2.0/eazy_5.2.0_all.deb.sha256
-sha256sum -c eazy_5.2.0_all.deb.sha256
-sudo apt install ./eazy_5.2.0_all.deb
+cd /mnt/c/Users/Elzita/prj/eazy-5.3 &&
+curl -fLO https://github.com/vapesmadcat-blip/Easy_Player/releases/download/v5.3.0/eazy_5.3.0_all.deb &&
+curl -fLO https://github.com/vapesmadcat-blip/Easy_Player/releases/download/v5.3.0/eazy_5.3.0_all.deb.sha256 &&
+sha256sum -c eazy_5.3.0_all.deb.sha256 &&
+sudo apt install ./eazy_5.3.0_all.deb
 ```
 
-## Instalação da beta rev.56
+No WSL, `C:\Users\Elzita\prj\eazy-5.3` corresponde a `/mnt/c/Users/Elzita/prj/eazy-5.3`; os arquivos baixados ficam nessa pasta, junto dos fontes.
+
+## Instalação da beta rev.17
 
 Para instalar a beta da branch `main` no diretório do usuário, sem `sudo`:
 
@@ -31,9 +34,13 @@ Para instalar a beta da branch `main` no diretório do usuário, sem `sudo`:
 curl -fsSL https://raw.githubusercontent.com/vapesmadcat-blip/Easy_Player/main/install-eazy-pronto.sh | bash
 ```
 
+## Inicialização rápida sem filas/listas
+
+Use `./eazy --no-lists` para pular a inicialização SQL de filas/listas nesta execução. Isso não apaga dados nem ativa o modo anônimo: sessão, seleção e outras persistências continuam disponíveis. Ctrl+P e a inserção em filas ficam desativados até reiniciar sem a opção.
+
 ## Persistência local SQLite
 
-O banco padrão fica em `~/.config/eazy/eazy-index.sqlite3`. O histórico e as filas/listas temporárias são armazenados em tabelas SQLite. Arquivos de texto em `~/.config/eazy/tmp/` são snapshots efêmeros usados somente para compatibilidade com componentes que consomem linhas; não são a fonte persistente. O cabeçalho e o menu Ctrl+P usam o nome lógico da lista.
+O banco padrão fica em `~/.config/eazy/eazy-index.sqlite3`. O histórico e as filas/listas temporárias são armazenados em tabelas SQLite. Arquivos de texto em `~/.config/eazy/tmp/` são snapshots efêmeros usados somente para compatibilidade com componentes que consomem linhas; não são a fonte persistente. O cabeçalho e o menu Ctrl+P usam o nome lógico da lista. No Ctrl+P, **Zerar/apagar uma lista SQL** fica em primeiro lugar. Depois vêm diretório, filas 1–3, seleção global e Histórico; **Última pesquisa** aparece logo após Histórico, antes de duplicados e listas personalizadas. No gerenciamento, selecione a lista e escolha esvaziar seu conteúdo sem remover a tabela ou excluir listas SQL removíveis. As filas fixas e listas migradas de arquivos legados são protegidas contra exclusão; excluir uma lista não apaga nenhum arquivo de mídia.
 
 Na primeira entrada no Histórico, por `Ctrl+G` ou `Ctrl+P`, o Easy lê o arquivo legado `~/.config/eazy/history`, recria a tabela de histórico e preserva intacto o arquivo original. A primeira tentativa conclui a migração e retorna; abra o Histórico novamente.
 

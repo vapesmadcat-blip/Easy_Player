@@ -1,6 +1,6 @@
 # Maintainer: eazy packagers
 pkgname=eazy
-pkgver=5.2.0
+pkgver=5.3.0
 pkgrel=1
 pkgdesc="Terminal multimedia browser and player with SQLite lists/history"
 arch=('any')
@@ -37,6 +37,6 @@ package() {
   install -Dm644 eazy.1 "${pkgdir}/usr/share/man/man1/eazy.1"
   install -Dm644 README.md "${pkgdir}/usr/share/doc/${pkgname}/README.md"
   install -Dm644 CHANGELOG.md "${pkgdir}/usr/share/doc/${pkgname}/CHANGELOG.md"
-  install -Dm644 docs/eazy-help-5.2.0.txt "${pkgdir}/usr/share/doc/${pkgname}/eazy-help.txt"
-  install -Dm644 docs/eazy-help-5.2.0.html "${pkgdir}/usr/share/doc/${pkgname}/eazy-help.html"
+  install -Dm644 docs/eazy-help-5.3.0.txt "${pkgdir}/usr/share/doc/${pkgname}/eazy-help.txt"
+  install -Dm644 docs/eazy-help-5.3.0.html "${pkgdir}/usr/share/doc/${pkgname}/eazy-help.html"
 }

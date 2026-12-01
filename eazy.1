@@ -1,4 +1,4 @@
-.TH EAZY 1 "2026-11-27" "eazy 5.2.0 rev.56" "User Commands"
+.TH EAZY 1 "2026-12-01" "eazy 5.3.0 rev.17" "User Commands"
 .SH NAME
 eazy \- navegador de arquivos, reprodutor multimídia, downloads e streaming no terminal
 .SH SYNOPSIS
@@ -19,6 +19,9 @@ A Central complementar \fBeazy-yt-stream\fR oferece pesquisa de vídeos, duraç�
 .TP
 .BR \-h ", " \-\-help
 Mostra a ajuda resumida.
+.TP
+.B \-\-no-lists
+Pula a inicialização SQL das filas/listas nesta execução, sem apagar os dados e mantendo outras persistências. Ctrl-P e a inserção em filas ficam indisponíveis até reiniciar sem esta opção.
 .TP
 .BR \-V ", " \-\-version
 Mostra a versão e revisão instalada.
@@ -82,7 +85,7 @@ Exporta HTML da seleção ou da tela atual.
 Adiciona a seleção à fila SQL escolhida ou cria uma nova lista SQL.
 .TP
 .B Ctrl-P
-Alterna entre diretório, filas SQL 1–3, listas personalizadas, histórico e duplicados. O cabeçalho exibe o nome lógico da lista, não o nome do snapshot.
+No Ctrl+P, o gerenciamento “Zerar/apagar uma lista SQL” é o primeiro item. Depois vêm diretório, filas SQL 1–3, seleção global e Histórico; Última pesquisa aparece logo após Histórico, seguida de duplicados e listas personalizadas. Selecione uma lista no gerenciamento e escolha limpar seu conteúdo ou excluir sua tabela. Filas fixas e listas legadas protegidas não podem ser excluídas; nenhum arquivo de mídia é apagado.
 .TP
 .B Del / Alt-D
 Del remove o item apenas da lista; Alt-D apaga o arquivo físico após confirmação.

@@ -14,6 +14,7 @@ set -o pipefail
 EAZY_VERBOSE="${EAZY_VERBOSE:-0}"
 EAZY_IGNORE="${EAZY_IGNORE:-0}"   # --ignore: anónimo — não carrega nem grava persistências
 EAZY_UNSELECT="${EAZY_UNSELECT:-0}"  # --unselect: limpa seleção global e local
+EAZY_NO_LISTS="${EAZY_NO_LISTS:-0}"  # --no-lists: não inicializa nem carrega filas/listas SQL
 _eazy_args=()
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -34,6 +35,10 @@ while [ "$#" -gt 0 ]; do
             EAZY_UNSELECT=1
             shift
             ;;
+        --no-lists)
+            EAZY_NO_LISTS=1
+            shift
+            ;;
         --)
             shift
             _eazy_args+=("$@")
@@ -46,7 +51,7 @@ while [ "$#" -gt 0 ]; do
     esac
 done
 set -- "${_eazy_args[@]}"
-export EAZY_VERBOSE EAZY_IGNORE EAZY_UNSELECT
+export EAZY_VERBOSE EAZY_IGNORE EAZY_UNSELECT EAZY_NO_LISTS
 
 
 # --- Não rodar o navegador como root ---
@@ -67,8 +72,8 @@ case "${1:-}" in
         ;;
 esac
 
-EAZY_VERSION="5.2.0"
-EAZY_REVISION="56"
+EAZY_VERSION="5.3.0"
+EAZY_REVISION="17"
 EAZY_CODENAME="sqlite-live-watch"
 EAZY_NAME="eazy"
 EAZY_AUTHOR="John B Kersting"
@@ -1975,7 +1980,7 @@ configurar_defaults() {
     agora=$(date "+%Y-%m-%d %H:%M:%S")
     op_lab="$([ "${SEL_GLOBAL_OP:-1}" = "1" ] && echo "persistente" || echo "só sessão")"
     ia_lab="$([ "${IA_ATIVA:-0}" = "1" ] && echo "ON (${IA_NOME:-smithi})" || echo "OFF")"
-    f9_acao=$(whiptail --title "F9 — eazy ${EAZY_VERSION} · $agora" \
+    f9_acao=$(whiptail --title "F9 — ${EAZY_VERSION_LABEL} · $agora" \
         --menu "Config · diagnóstico · seleção\nOP sel: $op_lab · IA: $ia_lab" 24 78 16 \
         "config" "Configurar o eazy (inclui downloads/Tor)" \
         "hotkeys" "Hotkeys — config completa de atalhos" \
@@ -2223,7 +2228,7 @@ EOF
 # Ajuda no terminal (stdout) — estilo utilitário Unix
 exibir_help_cli() {
     cat <<EOF
-${EAZY_NAME} ${EAZY_VERSION} (${EAZY_CODENAME}) — navegador e player multimídia no terminal
+${EAZY_VERSION_LABEL} (${EAZY_CODENAME}) — navegador e player multimídia no terminal
 
 Made by ${EAZY_AUTHOR}
 Uso:
@@ -2243,6 +2248,7 @@ Opções:
   --verbose, -v      Mostra ficheiros a processar (barra de estado)
   --silent, -q       Silencioso (padrão): sem barra de processamento
   --ignore           Anónimo: sem sessão, seleção, posições, histórico, filas
+  --no-lists         Não inicializa/carrega filas e listas SQL nesta sessão
   --unselect         Limpa seleção global e local (selected_paths) e continua
   --install          Instala dependências, comando global, scripts e migrador SQLite
   --update-all       Atualiza todas as dependências (+ yt-dlp oficial)
@@ -2324,8 +2330,8 @@ EOF
 # Ajuda visual (F10)
 exibir_help() {
     if [ -t 1 ] && command -v whiptail &>/dev/null; then
-        whiptail --title "eazy ${EAZY_VERSION} — Ajuda" --msgbox "\
-eazy ${EAZY_VERSION} (${EAZY_CODENAME})
+        whiptail --title "${EAZY_VERSION_LABEL} — Ajuda" --msgbox "\
+${EAZY_VERSION_LABEL} (${EAZY_CODENAME})
 
 Made by ${EAZY_AUTHOR}
 Uso: eazy [pasta|arquivo] · eazy -m
@@ -2341,7 +2347,7 @@ NAVEGAÇÃO E SELEÇÃO
 
 FILAS E AÇÕES
   Insert         Fila SQL 1/2/3 ou lista SQL nova
-  Ctrl-P         Alterna diretório, filas/listas SQL, Última pesquisa, Seleção global, histórico e duplicados
+  Ctrl-P         Gerenciamento primeiro; filas 1–3, seleção global, histórico e Última pesquisa
   Ctrl-K/Y/U/E   Ações / copiar / mover / shuffle
 
 BUSCA E DISCO
@@ -2382,8 +2388,8 @@ exibir_help_expandido() {
 
     eazy_gerar_help_html "$html"
 
-    escolha=$(whiptail --title "eazy ${EAZY_VERSION} — ${EAZY_AUTHOR}" --menu \
-        "eazy ${EAZY_VERSION}  ·  ${EAZY_AUTHOR}\nHelp completo gerado.\n\nEscolha como visualizar:" 18 72 5 \
+    escolha=$(whiptail --title "${EAZY_VERSION_LABEL} — ${EAZY_AUTHOR}" --menu \
+        "${EAZY_VERSION_LABEL}  ·  ${EAZY_AUTHOR}\nHelp completo gerado.\n\nEscolha como visualizar:" 18 72 5 \
         "1" "Abrir HTML no navegador (recomendado)" \
         "2" "Ver no terminal (less / rolagem)" \
         "3" "Seções no terminal (menu)" \
@@ -2419,7 +2425,7 @@ exibir_help_expandido() {
 eazy_help_menu_secoes() {
     local s
     while true; do
-        s=$(whiptail --title "Help por seção — eazy ${EAZY_VERSION}" --menu \
+        s=$(whiptail --title "Help por seção — ${EAZY_VERSION_LABEL}" --menu \
             "Selecione a seção:" 22 78 12 \
             "nav"    "Navegação, filtros e busca" \
             "dup"    "Duplicados e progresso" \
@@ -2459,6 +2465,7 @@ eazy_help_secao() {
 NAVEGAÇÃO, FILTROS E BUSCA
 ──────────────────────────
   Enter              Tocar item sob o cursor / entrar em pasta / abrir playlist
+  ← / →              Abrir árvore de diretórios (Esc cancela, Enter confirma pasta)
   Ctrl+Espaço / F6   Seleção inteira (Alt+Enter se o terminal permitir)
   Tab / Espaço       Marcar item; em pasta, soma recursiva aparece no indicador Dir
   Ctrl-A             Selecionar todos (fora de Duplicados)
@@ -2471,6 +2478,14 @@ NAVEGAÇÃO, FILTROS E BUSCA
   Ctrl-F             Busca recursiva (extensão, tamanho, texto)
   Esc                Sair da busca e voltar à pasta normal
   F1/F2/Ctrl-T       Ordenar tamanho/nome/data (pastas, histórico, playlists, filas)
+  Árvore             Ao abrir, herda a ordenação ativa da lista principal
+  F1 / F2            Na árvore: tamanho / nome (ordenação local)
+  Ctrl-T              Na árvore: último acesso (atime, somente local)
+  F4                  Na árvore: mostrar/ocultar arquivos
+  Filtro na árvore    Digite para filtrar nomes; Backspace apaga e Ctrl+U limpa
+                      F4 ligado inclui arquivos; desligado, só diretórios
+  Cache               Digitar reaplica o filtro em memória, sem nova varredura
+  Recarrega            Ao trocar pasta, ordenação ou estado do F4
   HD livre/total     Espaço livre / capacidade do filesystem da pasta atual
                      Ex.: /mnt/c/... consulta o mount de /mnt/c; /home usa o de /home
   F3                 Alternar visualização tela cheia/janela
@@ -2501,7 +2516,7 @@ S
 FILAS, PLAYLISTS E AÇÕES
 ────────────────────────
   Insert             Enviar seleção para fila 1, 2 ou 3
-  Ctrl-P             Alternar filas 1→2→3→diretório
+  Ctrl-P             Gerenciamento primeiro; Última pesquisa logo após Histórico
   Ctrl-O             Abrir playlist .m3u/.pls
   Ctrl-G             Tocar histórico de arquivos tocados
   Ctrl-E             Shuffle / exportar
@@ -2823,6 +2838,7 @@ footer a { color: var(--accent); }
     <h2><span class="dot"></span> Navegação, filtros e busca</h2>
     <div class="grid-keys">
       <div class="k">Enter</div><div class="v">Tocar item / entrar em pasta / abrir playlist</div>
+      <div class="k">← / →</div><div class="v">Abrir árvore de diretórios (Esc cancela, Enter confirma pasta)</div>
       <div class="k">Ctrl+Espaço / F6</div><div class="v">Seleção inteira <em>(Alt+Enter se o terminal permitir)</em></div>
       <div class="k">Tab / Espaço</div><div class="v">Marcar item; em pasta, mostra no indicador Dir a soma dos bytes dos arquivos na árvore</div>
       <div class="k">HD livre/total</div><div class="v">Espaço disponível / capacidade do filesystem que contém a pasta atual; usa o caminho atual também nos redraws</div>
@@ -3331,7 +3347,7 @@ limpeza_auto() {
 eazy_backup_menu() {
     local selecionados dest stamp arq lista item caminhos=() base backup_lists_error=0 list_table list_count list_hash
     mkdir -p "${BACKUPS_DIR:-$CONFIG_DIR/backups}" 2>/dev/null || true
-    selecionados=$(whiptail --title "Backup eazy ${EAZY_VERSION}" --checklist \
+    selecionados=$(whiptail --title "Backup ${EAZY_VERSION_LABEL}" --checklist \
         "Escolha o que incluir no backup:\n(destino padrão: ~/.config/eazy/backups/)" 22 78 12 \
         "config"     "Config, sessão, teclas, posições" ON \
         "selecao"    "Seleção global (selected_paths)" ON \
@@ -3360,7 +3376,7 @@ eazy_backup_menu() {
     arq="${dest}/eazy_backup_${EAZY_VERSION}_${stamp}.tar.gz"
     base=$(mktemp -d "${EAZY_TMP_DIR}/eazy-bk.XXXXXX") || return 1
     mkdir -p "$base/eazy-backup"
-    printf '%s\n' "eazy ${EAZY_VERSION}" "date: $(date -Iseconds)" "host: $(hostname 2>/dev/null || echo ?)" > "$base/eazy-backup/MANIFEST.txt"
+    printf '%s\n' "${EAZY_VERSION_LABEL}" "date: $(date -Iseconds)" "host: $(hostname 2>/dev/null || echo ?)" > "$base/eazy-backup/MANIFEST.txt"
     printf '%s\n' "$selecionados" >> "$base/eazy-backup/MANIFEST.txt"
 
     while IFS= read -r item; do
@@ -4638,7 +4654,7 @@ if [ -f "$PASTA_PROTEGIDA_CONFIG" ] 2>/dev/null; then
 fi
 
 if [ "$1" = "--install" ]; then
-    echo -e "\033[1;36m=== ${EAZY_NAME} ${EAZY_VERSION} — instalador ===\033[0m"
+    echo -e "\033[1;36m=== ${EAZY_VERSION_LABEL} — instalador ===\033[0m"
 
     # Mapa pacote → binário (quando diferem)
     bin_do_pkg() {
@@ -4788,7 +4804,7 @@ if [ "$1" = "--install" ]; then
     touch "$HISTORY_FILE" "$DOWNLOAD_QUEUE" "$TORRENT_QUEUE" "$STREAM_QUEUE"
     eazy_instalar_script_manut_completa >/dev/null 2>&1 || true
 
-    echo -e "\033[1;34mInstalando eazy ${EAZY_VERSION} nos destinos compatíveis...\033[0m"
+    echo -e "\033[1;34mInstalando ${EAZY_VERSION_LABEL} nos destinos compatíveis...\033[0m"
     sudo install -Dm755 "$SCRIPT_ATUAL" "$DEST_USR_BIN"
     sudo install -Dm755 "$SCRIPT_ATUAL" "$DEST_USR_LIB"
     sudo ln -sfn "$DEST_USR_BIN" "$DEST_USR_LOCAL"
@@ -4863,7 +4879,7 @@ if [ "$1" = "--install" ]; then
     # Man page embutida (não depende de eazy.1 ao lado do script)
     MAN_TMP=$(mktemp "${EAZY_TMP_DIR:-${CONFIG_DIR:-$HOME/.config/eazy}/tmp}/eazy-man.XXXXXX")
     cat > "$MAN_TMP" <<'EAZY_MAN_EOF'
-.TH EAZY 1 "2026-11-27" "eazy 5.2.0 rev.56" "User Commands"
+.TH EAZY 1 "2026-12-01" "eazy 5.3.0 rev.17" "User Commands"
 .SH NAME
 eazy \- navegador de arquivos, reprodutor multimídia, downloads e streaming no terminal
 .SH SYNOPSIS
@@ -4944,7 +4960,7 @@ Exporta HTML da seleção ou da tela atual. Cada item tem um link “Ir para a p
 Adiciona a seleção à fila SQL escolhida ou cria uma nova lista SQL.
 .TP
 .B Ctrl-P
-Alterna entre diretório, filas SQL 1–3, listas personalizadas, Última pesquisa, histórico e duplicados. O resultado da busca mais recente fica na tabela SQL Última pesquisa até uma nova busca; o cabeçalho exibe o nome lógico da lista, não o nome do snapshot.
+Alterna entre diretório, filas SQL 1–3, listas personalizadas, Última pesquisa, histórico e duplicados. O menu permite limpar ou excluir listas SQL elegíveis; filas fixas e listas legadas protegidas são preservadas, e nenhum arquivo de mídia é apagado. O resultado da busca mais recente fica na tabela SQL Última pesquisa até uma nova busca; o cabeçalho exibe o nome lógico da lista, não o nome do snapshot.
 .TP
 .B Del / Alt-D
 Del remove o item apenas da lista; Alt-D apaga o arquivo físico após confirmação.
@@ -5031,7 +5047,7 @@ EAZY_MAN_EOF
         fi
     done
     [ -f /usr/lib/eazy/eazy-index.py ] && echo -e "  \033[1;32m✓\033[0m indexador SQLite → /usr/lib/eazy/eazy-index.py" || { echo "Indexador SQLite ausente após instalação." >&2; exit 1; }
-    echo -e "\n\033[1;32m${EAZY_NAME} ${EAZY_VERSION} (${EAZY_CODENAME}) instalado.\033[0m"
+    echo -e "\n\033[1;32m${EAZY_VERSION_LABEL} (${EAZY_CODENAME}) instalado.\033[0m"
     echo -e "  man eazy                 # manual"
     echo -e "  ${EAZY_NAME} --help"
     echo -e "  ${EAZY_NAME} --version"
@@ -5189,7 +5205,7 @@ elif [ "$1" = "--torrent" ]; then
     [ -n "$torrent_cmd" ] || { echo "eazy-tor não encontrado. Instale o pacote eazy." >&2; exit 1; }
     exec "$torrent_cmd" "$@"
 elif [ "$1" = "--update-all" ]; then
-    echo -e "\033[1;36m=== ${EAZY_NAME} ${EAZY_VERSION} — update-all ===\033[0m"
+    echo -e "\033[1;36m=== ${EAZY_VERSION_LABEL} — update-all ===\033[0m"
     echo -e "Atualiza pacotes usados pelo eazy e o yt-dlp oficial.\n"
 
     # Listas por gerenciador (instalação/upgrade forçado das deps)
@@ -5349,7 +5365,11 @@ if [ -t 0 ] && [ -w /dev/tty ] && \
    [ "${EAZY_OPEN_BACKUP:-0}" != "1" ] && \
    [ "${EAZY_OPEN_RESTORE:-0}" != "1" ]; then
     EAZY_STARTUP_NOTICE_ACTIVE=1
-    eazy_startup_notice "Iniciando: preparando SQLite e listas. A primeira abertura pode demorar; aguarde."
+    if [ "${EAZY_NO_LISTS:-0}" = "1" ]; then
+        eazy_startup_notice "Iniciando sem filas/listas SQL (--no-lists)..."
+    else
+        eazy_startup_notice "Iniciando: preparando SQLite e listas. A primeira abertura pode demorar; aguarde."
+    fi
 fi
 
 # --ignore / anónimo: como se nunca tivesse sido usado
@@ -5479,6 +5499,7 @@ eazy_sql_list_append_args() {
 
 eazy_sql_list_save_last_search() {
     local source="$1" bytes mtime kind name path extra min max
+    [ "${EAZY_NO_LISTS:-0}" != "1" ] || return 0
     [ "${EAZY_IGNORE:-0}" != "1" ] || return 0
     [ "${EAZY_SQL_LISTS_READY:-0}" = "1" ] || return 1
     [ -f "$source" ] || return 1
@@ -5497,19 +5518,24 @@ eazy_sql_list_save_last_search() {
     } | eazy_sql_list_indexer --list-last-search-replace0 >/dev/null
 }
 
-if [ "${EAZY_IGNORE:-0}" != "1" ]; then
+eazy_sql_lists_bootstrap() {
+    if [ "${EAZY_NO_LISTS:-0}" = "1" ]; then
+        EAZY_SQL_LISTS_READY=0
+        EAZY_SQL_LISTS_ERROR="Filas e listas SQL desativadas pelo argumento --no-lists."
+        EAZY_SQL_VIEW_DIR=""
+        PLAYLIST_1="${EAZY_TMP_DIR}/no-lists-$$-1"
+        PLAYLIST_2="${EAZY_TMP_DIR}/no-lists-$$-2"
+        PLAYLIST_3="${EAZY_TMP_DIR}/no-lists-$$-3"
+        : > "$PLAYLIST_1"; : > "$PLAYLIST_2"; : > "$PLAYLIST_3"
+        export EAZY_SQL_LISTS_READY EAZY_SQL_LISTS_ERROR EAZY_SQL_VIEW_DIR PLAYLIST_1 PLAYLIST_2 PLAYLIST_3
+        return 0
+    fi
+    [ "${EAZY_IGNORE:-0}" != "1" ] || return 0
     EAZY_SQL_VIEW_DIR="$EAZY_TMP_DIR/sql-list-views-$$"
     mkdir -p "$EAZY_SQL_VIEW_DIR" 2>/dev/null || true
     eazy_startup_notice "Inicializando as listas SQL..."
     if EAZY_SQL_LISTS_ERROR=$(eazy_sql_list_indexer --list-init --legacy-dir "$CONFIG_DIR" 2>&1); then
         EAZY_SQL_LISTS_READY=1
-        # A seleção legada atual foi explicitamente descartada; não importar selected_paths.
-        if [ -n "${EAZY_SELECTION_LEGACY_FILE:-}" ]; then
-            EAZY_SQL_SELECTION=1
-            if [ "${EAZY_UNSELECT:-0}" = 1 ]; then
-                eazy_sql_list_indexer --selection-clear >/dev/null 2>&1 || true
-            fi
-        fi
         PLAYLIST_1=$(eazy_sql_list_view_path "temp_playlist_1")
         PLAYLIST_2=$(eazy_sql_list_view_path "temp_playlist_2")
         PLAYLIST_3=$(eazy_sql_list_view_path "temp_playlist_3")
@@ -5525,6 +5551,14 @@ if [ "${EAZY_IGNORE:-0}" != "1" ]; then
         : > "$PLAYLIST_1"; : > "$PLAYLIST_2"; : > "$PLAYLIST_3"
     fi
     export EAZY_SQL_LISTS_READY EAZY_SQL_VIEW_DIR PLAYLIST_1 PLAYLIST_2 PLAYLIST_3
+}
+eazy_sql_lists_bootstrap
+# A seleção SQLite não depende da inicialização das filas/listas e permanece ativa em --no-lists.
+if [ -n "${EAZY_SELECTION_LEGACY_FILE:-}" ] && { [ "${EAZY_SQL_LISTS_READY:-0}" = "1" ] || [ "${EAZY_NO_LISTS:-0}" = "1" ]; }; then
+    EAZY_SQL_SELECTION=1
+    if [ "${EAZY_UNSELECT:-0}" = "1" ]; then
+        eazy_sql_list_indexer --selection-clear >/dev/null 2>&1 || true
+    fi
 fi
 FILA_ATUAL="${FILA_ATUAL:-1}"
 case "$FILA_ATUAL" in 1|2|3) ;; *) FILA_ATUAL=1 ;; esac
@@ -7132,6 +7166,9 @@ BUSCA_CONTEUDO=""  # texto a buscar dentro dos arquivos (grep -i)
 atualizar_fila_atual
 eazy_ensure_tmp
 EAZY_TERM_LOG="${EAZY_TMP_DIR}/terminal.log"
+EAZY_VERBOSE_BOX_FILE="${EAZY_VERBOSE_BOX_FILE:-$EAZY_TMP_DIR/verbose-box-$$}"
+export EAZY_VERBOSE_BOX_FILE
+: > "$EAZY_VERBOSE_BOX_FILE" 2>/dev/null || true
 {
     printf '\n========== sessão %s =========\n' "$(date '+%Y-%m-%d %H:%M:%S' 2>/dev/null || echo '?')"
     printf 'cwd=%s\n' "$(pwd -P 2>/dev/null || pwd)"
@@ -7173,6 +7210,566 @@ eazy_sem_navegacao() {
         printf '%s\n' "$linha"
     done
 }
+
+
+# Ordena um conjunto de caminhos com os mesmos critérios básicos da lista principal.
+# Saída NUL-delimitada para preservar nomes com espaços e quebras de linha.
+_eazy_tree_sort_paths() {
+    local mode="${1:-tamanho}" path sort_key
+    shift || true
+    (($# > 0)) || return 0
+    case "$mode" in
+        nome)
+            printf '%s\0' "$@" | LC_ALL=C sort -z -f
+            ;;
+        data|acesso|tamanho)
+            for path in "$@"; do
+                [[ -e "$path" || -L "$path" ]] || continue
+                case "$mode" in
+                    data) sort_key=$(stat -c '%Y' -- "$path" 2>/dev/null || printf '0') ;;
+                    acesso) sort_key=$(stat -c '%X' -- "$path" 2>/dev/null || printf '0') ;;
+                    *) sort_key=$(stat -c '%s' -- "$path" 2>/dev/null || printf '0') ;;
+                esac
+                printf '%s\t%s\0' "$sort_key" "$path"
+            done | LC_ALL=C sort -z -t $'\t' -k1,1rn -k2,2f | cut -z -f2-
+            ;;
+        *)
+            printf '%s\0' "$@" | LC_ALL=C sort -z -f
+            ;;
+    esac
+}
+
+# Worker isolado para construir a árvore sem bloquear a leitura de Esc no TTY.
+# Os campos são NUL-delimitados para preservar nomes com espaços e quebras de linha.
+_eazy_tree_build_worker() {
+    local root="$1" tree_sort="$2" max_depth="$3" show_files="$4" output="$5" i
+    local files_total=0
+    local -a tree_all_paths=() tree_all_labels=() tree_all_kinds=() tree_all_names=() tree_all_parent_indices=()
+    tree_all_paths=("$root")
+    tree_all_labels=("./  (diretório atual)")
+    tree_all_kinds=("dir")
+    tree_all_names=("${root,,}")
+    tree_all_parent_indices=(0)
+    _eazy_tree_children "$root" '' 0 0 || return 1
+    : > "$output" || return 1
+    exec 3>"$output" || return 1
+    for ((i=0; i<${#tree_all_paths[@]}; i++)); do
+        printf '%s\0%s\0%s\0%s\0%s\0' \
+            "${tree_all_paths[$i]}" "${tree_all_labels[$i]}" \
+            "${tree_all_kinds[$i]}" "${tree_all_names[$i]}" \
+            "${tree_all_parent_indices[$i]}" >&3 || { exec 3>&-; return 1; }
+    done
+    exec 3>&-
+}
+
+# Calcula em tree_keep os índices visíveis e preserva os diretórios ancestrais.
+# Usa nomes e índices cacheados na carga; filtrar não consulta o filesystem.
+_eazy_tree_filter_indexes() {
+    local i current filter_lower="${tree_filter,,}" name
+    local -A keep=()
+    tree_keep=()
+    for ((i=1; i<${#tree_all_paths[@]}; i++)); do
+        if [[ "${tree_all_kinds[$i]}" == file ]] && (( ! show_files )); then
+            continue
+        fi
+        name="${tree_all_names[$i]}"
+        [[ "$name" == *"$filter_lower"* ]] || continue
+        current=$i
+        while (( current > 0 )); do
+            keep["$current"]=1
+            current="${tree_all_parent_indices[$current]:-0}"
+        done
+    done
+    for ((i=1; i<${#tree_all_paths[@]}; i++)); do
+        [[ -n "${keep[$i]+yes}" ]] && tree_keep+=("$i")
+    done
+    return 0
+}
+
+# --- Navegador em árvore de diretórios (←/→ no fzf) ---
+# Painel por cima do eazy (não apaga o fundo). Esc = cancela. Enter = eazy vai para a pasta.
+EAZY_TREE_SELECTED=""
+_eazy_tree_nav() {
+    local root="${1:-$PWD}" rows cols box_w box_h box_x box_y
+    local saved_tty key key2 key3 key4 key5 choice
+    local selected=0 first=0 visible=1 max_depth=5 i show_files=0 files_total=0 tree_loading=0
+    # A árvore herda a ordem atual, mas mantém uma cópia local; F1/F2/Ctrl+T
+    # dentro do painel nunca mudam MODO_ATUAL da lista principal.
+    local tree_sort="${MODO_ATUAL:-tamanho}"
+    local tree_filter=""
+    local -a tree_paths=() tree_labels=() tree_all_paths=() tree_all_labels=() tree_all_kinds=() tree_all_names=() tree_all_parent_indices=() tree_keep=()
+
+    if ! [[ -t 0 && -t 1 ]]; then
+        printf 'Este navegador precisa de um terminal interativo.\n' >&2
+        return 2
+    fi
+    if [[ ! -d "$root" ]]; then
+        printf 'Diretório não encontrado: %s\n' "$root" >&2
+        return 2
+    fi
+    root="$(cd -- "$root" 2>/dev/null && pwd -P)" || return 2
+    eazy_verbose_box_event "árvore aberta" "$root" "ordem: $tree_sort; F4 arquivos: não"
+
+    _eazy_tree_children() {
+        local dir="$1" prefix="$2" depth="$3" parent_index="${4:-0}" i n child base connector next_prefix child_index file_n=0
+        local had_nullglob=0 had_dotglob=0
+        local -a children=() dirs=() files=() regular_files=()
+        (( depth < max_depth )) || return 0
+        shopt -q nullglob && had_nullglob=1
+        shopt -q dotglob && had_dotglob=1
+        shopt -s nullglob dotglob
+        children=("$dir"/*/)
+        (( had_dotglob )) || shopt -u dotglob
+        (( had_nullglob )) || shopt -u nullglob
+        for child in "${children[@]}"; do
+            [[ -d "$child" && ! -L "$child" ]] || continue
+            dirs+=("${child%/}")
+        done
+        mapfile -d '' -t dirs < <(_eazy_tree_sort_paths "$tree_sort" "${dirs[@]}")
+        n=${#dirs[@]}
+        for ((i=0; i<n; i++)); do
+            child="${dirs[$i]}"
+            base="${child##*/}"
+            if (( i == n - 1 )); then
+                connector='`-- '
+                next_prefix="${prefix}    "
+            else
+                connector='|-- '
+                next_prefix="${prefix}|   "
+            fi
+            child_index=${#tree_all_paths[@]}
+            tree_all_paths+=("$child")
+            tree_all_labels+=("${prefix}${connector}${base}/")
+            tree_all_kinds+=("dir")
+            tree_all_names+=("${base,,}")
+            tree_all_parent_indices+=("$parent_index")
+            _eazy_tree_children "$child" "$next_prefix" "$((depth + 1))" "$child_index"
+        done
+        # F4: arquivos diretos, limitados por pasta e por árvore. O modo
+        # padrão continua sem esta expansão, preservando a velocidade original.
+        if (( show_files )); then
+            files=("$dir"/*)
+            for child in "${files[@]}"; do
+                [[ -f "$child" ]] || continue
+                regular_files+=("$child")
+            done
+            mapfile -d '' -t regular_files < <(_eazy_tree_sort_paths "$tree_sort" "${regular_files[@]}")
+            for child in "${regular_files[@]}"; do
+                (( file_n++ ))
+                (( files_total++ ))
+                (( file_n <= 40 && files_total <= 500 )) || continue
+                base="${child##*/}"
+                tree_all_paths+=("$child")
+                tree_all_labels+=("${prefix}    · $base")
+                tree_all_kinds+=("file")
+                tree_all_names+=("${base,,}")
+                tree_all_parent_indices+=("$parent_index")
+            done
+        fi
+    }
+
+    _eazy_tree_build() {
+        local build_file status_file build_pid build_rc key key2 key3 running
+        build_file=$(mktemp "${TMPDIR:-/tmp}/eazy-tree-build.XXXXXX") || return 1
+        status_file="${build_file}.status"
+        tree_loading=1
+        tree_all_paths=("$root")
+        tree_all_labels=("./  (diretório atual)")
+        tree_all_kinds=("dir")
+        tree_all_names=("${root,,}")
+        tree_all_parent_indices=(0)
+        tree_paths=("$root")
+        tree_labels=("./  (diretório atual)")
+        if command -v setsid >/dev/null 2>&1; then
+            ( export -f _eazy_tree_sort_paths _eazy_tree_children _eazy_tree_build_worker
+              exec setsid bash -c '_eazy_tree_build_worker "$1" "$2" "$3" "$4" "$5"; rc=$?; printf "%s\\n" "$rc" > "$6.tmp" && mv -f -- "$6.tmp" "$6"; exit "$rc"' \
+                eazy-tree "$root" "$tree_sort" "$max_depth" "$show_files" "$build_file" "$status_file" ) >/dev/null 2>&1 &
+        else
+            ( export -f _eazy_tree_sort_paths _eazy_tree_children _eazy_tree_build_worker
+              bash -c '_eazy_tree_build_worker "$1" "$2" "$3" "$4" "$5"; rc=$?; printf "%s\\n" "$rc" > "$6.tmp" && mv -f -- "$6.tmp" "$6"; exit "$rc"' \
+                eazy-tree "$root" "$tree_sort" "$max_depth" "$show_files" "$build_file" "$status_file" ) >/dev/null 2>&1 &
+        fi
+        build_pid=$!
+        _eazy_draw || { kill -TERM -- "-$build_pid" 2>/dev/null || kill -TERM "$build_pid" 2>/dev/null || true; wait "$build_pid" 2>/dev/null || true; rm -f -- "$build_file" "$status_file" "$status_file.tmp"; tree_loading=0; return 1; }
+        while [[ ! -f "$status_file" ]]; do
+            running=$(jobs -pr)
+            if [[ $'\n'"$running"$'\n' != *$'\n'"$build_pid"$'\n'* ]]; then
+                break
+            fi
+            key=''
+            if IFS= read -r -s -N 1 -t 0.1 key </dev/tty; then
+                if [[ "$key" == $'\x1b' ]]; then
+                    key2=''; key3=''
+                    IFS= read -r -s -N 1 -t 0.12 key2 </dev/tty || true
+                    if [[ "$key2" == '[' || "$key2" == 'O' ]]; then
+                        IFS= read -r -s -N 1 -t 0.03 key3 </dev/tty || true
+                        [[ "$key3" =~ [0-9] ]] && IFS= read -r -s -N 1 -t 0.03 key3 </dev/tty || true
+                        continue
+                    fi
+                    eazy_verbose_box_event "Esc" "$root" "cancelado durante a leitura da árvore"
+                    kill -TERM -- "-$build_pid" 2>/dev/null || kill -TERM "$build_pid" 2>/dev/null || true
+                    sleep 0.05
+                    kill -KILL -- "-$build_pid" 2>/dev/null || kill -KILL "$build_pid" 2>/dev/null || true
+                    wait "$build_pid" 2>/dev/null || true
+                    rm -f -- "$build_file" "$status_file" "$status_file.tmp"
+                    tree_loading=0
+                    return 130
+                fi
+            fi
+        done
+        wait "$build_pid" 2>/dev/null
+        build_rc=$?
+        tree_loading=0
+        if [[ ! -f "$status_file" || "$build_rc" -ne 0 ]]; then
+            rm -f -- "$build_file" "$status_file" "$status_file.tmp"
+            return 1
+        fi
+        local -a build_data=()
+        mapfile -d '' -t build_data < "$build_file"
+        rm -f -- "$build_file" "$status_file" "$status_file.tmp"
+        tree_all_paths=() tree_all_labels=() tree_all_kinds=() tree_all_names=() tree_all_parent_indices=()
+        for ((i=0; i+4<${#build_data[@]}; i+=5)); do
+            tree_all_paths+=("${build_data[$i]}")
+            tree_all_labels+=("${build_data[$((i+1))]}")
+            tree_all_kinds+=("${build_data[$((i+2))]}")
+            tree_all_names+=("${build_data[$((i+3))]}")
+            tree_all_parent_indices+=("${build_data[$((i+4))]}")
+        done
+        _eazy_tree_apply_filter
+    }
+
+    _eazy_tree_apply_filter() {
+        local i
+        if [[ -z "$tree_filter" ]]; then
+            tree_paths=("${tree_all_paths[@]}")
+            tree_labels=("${tree_all_labels[@]}")
+            return 0
+        fi
+        _eazy_tree_filter_indexes
+        tree_paths=("$root")
+        tree_labels=("./  (diretório atual)")
+        for i in "${tree_keep[@]}"; do
+            tree_paths+=("${tree_all_paths[$i]}")
+            tree_labels+=("${tree_all_labels[$i]}")
+        done
+    }
+
+    _eazy_clip() {
+        local value="$1" width="$2"
+        value=${value//$'\n'/ }
+        value=${value//$'\r'/ }
+        if (( ${#value} > width )); then
+            value="${value:0:$((width - 3))}..."
+        fi
+        printf '%s' "$value"
+    }
+
+    # Desenha SÓ a caixa (não limpa a tela inteira → o eazy/fzf fica visível atrás)
+    _eazy_draw() {
+        local k inner title_text label safe_label line_no fill key4 sort_label filter_line
+        local reset=$'\033[0m' bold=$'\033[1m'
+        local border=$'\033[38;5;51m' panel_bg=$'\033[48;5;24m' panel_fg=$'\033[38;5;255m'
+        local title_bg=$'\033[48;5;39m' title_fg=$'\033[38;5;16m'
+        local path_bg=$'\033[48;5;31m' path_fg=$'\033[38;5;231m'
+        local item_bg=$'\033[48;5;24m' item_fg=$'\033[38;5;255m'
+        local dir_fg=$'\033[38;5;159m' selected_bg=$'\033[48;5;220m' selected_fg=$'\033[38;5;16m'
+        local footer_bg=$'\033[48;5;54m' footer_fg=$'\033[38;5;231m'
+        cols=$(tput cols 2>/dev/null || echo 80)
+        rows=$(tput lines 2>/dev/null || echo 24)
+        cols=${cols:-80}; rows=${rows:-24}
+        (( cols < 40 )) && cols=40
+        (( rows < 14 )) && rows=14
+        box_w=$((cols - 8))
+        (( box_w > 76 )) && box_w=76
+        (( box_w < 48 )) && box_w=48
+        (( box_w > cols - 4 )) && box_w=$((cols - 4))
+        box_h=$((rows - 6))
+        (( box_h > 24 )) && box_h=24
+        (( box_h < 12 )) && box_h=12
+        box_x=$(( (cols - box_w) / 2 ))
+        (( box_x < 2 )) && box_x=2
+        box_y=$(( (rows - box_h) / 2 ))
+        (( box_y < 2 )) && box_y=2
+        visible=$((box_h - 9))
+        (( visible < 3 )) && visible=3
+        (( selected < first )) && first=$selected
+        (( selected >= first + visible )) && first=$((selected - visible + 1))
+        inner=$((box_w - 2))
+        case "$tree_sort" in
+            nome) sort_label="NOME" ;;
+            data) sort_label="DATA (EAZY)" ;;
+            acesso) sort_label="ACESSO" ;;
+            *) sort_label="TAMANHO" ;;
+        esac
+        if (( show_files )); then
+            title_text="  ÁRVORE + ARQUIVOS  ·  $sort_label  ·  F2 nome  ·  F4 ocultar  "
+        else
+            title_text="  ÁRVORE DE DIRETÓRIOS  ·  $sort_label  ·  F2 nome  ·  F4 arquivos  "
+        fi
+        title_text=$(_eazy_clip "$title_text" "$inner")
+        fill=''
+        for ((k=0; k<inner; k++)); do fill+=' '; done
+        # O painel recebe cor em todas as linhas: a árvore não fica parecendo um
+        # buraco preto sobre o conteúdo do eazy.
+        printf '\033[?25l%s' "$reset"
+        printf '\033[%d;%dH%s╭%s╮%s' "$box_y" "$box_x" "$border" "$fill" "$reset"
+        printf '\033[%d;%dH%s│%s%s%s%s│%s' "$((box_y + 1))" "$box_x" "$border" "$title_bg" "$title_fg" "$bold" "$(printf '%-*s' "$inner" "$title_text")" "$reset"
+        printf '\033[%d;%dH%s├%s┤%s' "$((box_y + 2))" "$box_x" "$border" "$fill" "$reset"
+        label="  📂  $root"
+        label=$(_eazy_clip "$label" "$inner")
+        printf '\033[%d;%dH%s│%s%s%s│%s' "$((box_y + 3))" "$box_x" "$border" "$path_bg" "$path_fg" "$(printf '%-*s' "$inner" "$label")" "$reset"
+        if (( tree_loading )); then
+            filter_line="  Lendo diretórios... Esc cancela imediatamente"
+        elif [[ -n "$tree_filter" && ${#tree_paths[@]} -eq 1 ]]; then
+            filter_line="  Filtro: $tree_filter (nenhum resultado)"
+        else
+            filter_line="  Filtro: ${tree_filter:-digite para filtrar}"
+        fi
+        filter_line=$(_eazy_clip "$filter_line" "$inner")
+        printf '\033[%d;%dH%s│%s%s%s│%s' "$((box_y + 4))" "$box_x" "$border" "$panel_bg" "$(printf '%-*s' "$inner" "$filter_line")" "$reset"
+        for ((k=0; k<visible; k++)); do
+            line_no=$((box_y + 5 + k))
+            i=$((first + k))
+            if (( i < ${#tree_paths[@]} )); then
+                safe_label="${tree_labels[$i]}"
+                safe_label=$(_eazy_clip "$safe_label" "$((inner - 2))")
+                if (( i == selected )); then
+                    printf '\033[%d;%dH%s│%s%s%s│%s' "$line_no" "$box_x" "$border" "$selected_bg" "$selected_fg" "$(printf '%-*s' "$inner" "  ▶ $safe_label")" "$reset"
+                else
+                    printf '\033[%d;%dH%s│%s%s%s%s│%s' "$line_no" "$box_x" "$border" "$item_bg" "$dir_fg" "$(printf '%-*s' "$inner" "  $safe_label")" "$reset" "$reset"
+                fi
+            else
+                printf '\033[%d;%dH%s│%s%s│%s' "$line_no" "$box_x" "$border" "$panel_bg" "$(printf '%-*s' "$inner" '')" "$reset"
+            fi
+        done
+        printf '\033[%d;%dH%s├%s┤%s' "$((box_y + 5 + visible))" "$box_x" "$border" "$fill" "$reset"
+        footer=" ↑↓ mover · Digite filtra · Backspace apaga · Ctrl+U limpa · F1/F2/Ctrl+T ordena · F4 arquivos · Esc "
+        footer=$(_eazy_clip "$footer" "$inner")
+        printf '\033[%d;%dH%s│%s%s%s│%s' "$((box_y + 6 + visible))" "$box_x" "$border" "$footer_bg" "$footer_fg" "$(printf '%-*s' "$inner" "$footer")" "$reset"
+        printf '\033[%d;%dH%s╰%s╯%s' "$((box_y + 7 + visible))" "$box_x" "$border" "$fill" "$reset"
+    }
+    saved_tty=$(stty -g </dev/tty) || return 2
+    _eazy_tree_restore() {
+        stty "$saved_tty" </dev/tty 2>/dev/null || true
+        printf '\033[0m\033[?25h'
+        # não limpa a tela aqui: o loop do eazy redesenha o fzf em seguida
+    }
+    trap '_eazy_tree_restore; return 130' INT TERM HUP
+    stty -echo -icanon min 1 time 0 </dev/tty || { _eazy_tree_restore; return 2; }
+    if ! _eazy_tree_build; then
+        _eazy_tree_restore
+        trap - INT TERM HUP
+        return 1
+    fi
+
+    while :; do
+        _eazy_draw || { _eazy_tree_restore; trap - INT TERM HUP; return 2; }
+        key=''
+        IFS= read -r -s -N 1 key </dev/tty || key='q'
+        if [[ "$key" == $'\x1b' ]]; then
+            key2=''; key3=''
+            IFS= read -r -s -N 1 -t 0.15 key2 </dev/tty || true
+            if [[ "$key2" == 'O' ]]; then
+                IFS= read -r -s -N 1 -t 0.15 key3 </dev/tty || true
+                case "$key3" in
+                    P) key=f1 ;; Q) key=f2 ;; R) key=f3 ;; S) key=f4 ;; *) key=ignore ;;
+                esac
+            elif [[ "$key2" == '[' ]]; then
+                IFS= read -r -s -N 1 -t 0.15 key3 </dev/tty || true
+                case "$key3" in
+                    A) key=up ;;
+                    B) key=down ;;
+                    C) key=right ;;
+                    D) key=left ;;
+                    H) key=home ;;             # ESC [ H
+                    F) key=end ;;              # ESC [ F
+                    1|4|5|6)
+                        key4=''; key5=''
+                        IFS= read -r -s -N 1 -t 0.15 key4 </dev/tty || true
+                        if [[ "$key3" == '1' && "$key4" =~ ^[1-4]$ ]]; then
+                            IFS= read -r -s -N 1 -t 0.15 key5 </dev/tty || true
+                            if [[ "$key5" == '~' ]]; then
+                                case "$key4" in
+                                    1) key=f1 ;; 2) key=f2 ;; 3) key=f3 ;; 4) key=f4 ;;
+                                esac
+                            else
+                                key=ignore
+                            fi
+                        elif [[ "$key4" == '~' ]]; then
+                            case "$key3" in
+                                1) key=home ;;   # ESC [ 1 ~
+                                4) key=end ;;    # ESC [ 4 ~
+                                5) key=pageup ;; # ESC [ 5 ~
+                                6) key=pagedown ;; # ESC [ 6 ~
+                            esac
+                        else
+                            key=ignore
+                        fi
+                        ;;
+                    *) key=ignore ;;
+                esac
+            else
+                key=escape
+            fi
+        fi
+        # Terminais podem entregar Enter como CR (\r) ou LF (\n).
+        # Normalizar antes do case garante que ambos fechem o painel.
+        if [[ "$key" == $'\r' || "$key" == $'\n' || "$key" == 'ENTER' || "$key" == 'enter' ]]; then
+            key=enter
+        fi
+        case "$key" in
+            up) (( selected > 0 )) && selected=$((selected - 1)) ;;
+            down) (( selected + 1 < ${#tree_paths[@]} )) && selected=$((selected + 1)) ;;
+            f1|f2|ctrl-t|$'\024')
+                case "$key" in
+                    f1) tree_sort="tamanho" ;;
+                    f2) tree_sort="nome" ;;
+                    ctrl-t|$'\024') tree_sort="acesso" ;;
+                esac
+                eazy_verbose_box_event "ordenação" "$root" "árvore: $tree_sort; eazy: ${MODO_ATUAL:-tamanho}"
+                _eazy_tree_build || { _eazy_tree_restore; trap - INT TERM HUP; return 1; }
+                selected=0
+                first=0
+                ;;
+            f4)
+                show_files=$((1 - show_files))
+                eazy_verbose_box_event "F4" "$root" "arquivos: $([ "$show_files" -eq 1 ] && echo ligados || echo desligados); limite 500"
+                _eazy_tree_build || { _eazy_tree_restore; trap - INT TERM HUP; return 1; }
+                selected=0
+                first=0
+                ;;
+            pageup)
+                eazy_verbose_box_event "Page Up" "$root" "cursor antes: $selected"
+                selected=$((selected - visible))
+                (( selected < 0 )) && selected=0
+                ;;
+            pagedown)
+                eazy_verbose_box_event "Page Down" "$root" "cursor antes: $selected"
+                selected=$((selected + visible))
+                (( selected >= ${#tree_paths[@]} )) && selected=$((${#tree_paths[@]} - 1))
+                ;;
+            home)
+                eazy_verbose_box_event "Home" "$root"
+                selected=0
+                first=0
+                ;;
+            end)
+                eazy_verbose_box_event "End" "$root" "itens: ${#tree_paths[@]}"
+                selected=$((${#tree_paths[@]} - 1))
+                first=$selected
+                ;;
+            right)
+                choice="${tree_paths[$selected]}"
+                eazy_verbose_box_event "→ abrir" "$choice"
+                if [[ -d "$choice" ]]; then
+                    root="$(cd -- "$choice" 2>/dev/null && pwd -P)" || continue
+                    selected=0; first=0
+                    _eazy_tree_build || { _eazy_tree_restore; trap - INT TERM HUP; return 1; }
+                fi
+                ;;
+            left)
+                eazy_verbose_box_event "← pai" "$root"
+                if [[ "$root" != / ]]; then
+                    root="$(dirname -- "$root")"
+                    root="$(cd -- "$root" 2>/dev/null && pwd -P)" || root=/
+                    selected=0; first=0
+                    _eazy_tree_build || { _eazy_tree_restore; trap - INT TERM HUP; return 1; }
+                fi
+                ;;
+            enter)
+                eazy_verbose_box_event "Enter" "${tree_paths[$selected]}" "confirmando diretório"
+                # Sempre devolve o item destacado, não o diretório-raiz antigo.
+                # O caminho absoluto evita que o loop principal dependa do cwd
+                # enquanto o painel está aberto.
+                EAZY_TREE_SELECTED="$(cd -- "${tree_paths[$selected]}" 2>/dev/null && pwd -P)"
+                if [[ -n "$EAZY_TREE_SELECTED" && -d "$EAZY_TREE_SELECTED" ]]; then
+                    # Fecha o overlay antes de retornar ao loop do fzf.
+                    _eazy_tree_restore
+                    trap - INT TERM HUP
+                    return 0
+                fi
+                EAZY_TREE_SELECTED=""
+                ;;
+            $'\177'|$'\b')
+                if [[ -n "$tree_filter" ]]; then
+                    tree_filter="${tree_filter%?}"
+                    eazy_verbose_box_event "Filtro árvore" "$root" "$tree_filter"
+                    _eazy_tree_apply_filter
+                    selected=0; first=0
+                fi
+                ;;
+            $'\025')
+                tree_filter=""
+                eazy_verbose_box_event "Filtro árvore" "$root" "limpo"
+                _eazy_tree_apply_filter
+                selected=0; first=0
+                ;;
+            escape)
+                eazy_verbose_box_event "Esc" "$root" "cancelado"
+                _eazy_tree_restore
+                trap - INT TERM HUP
+                return 1
+                ;;
+            q)
+                if [[ -n "$tree_filter" ]]; then
+                    tree_filter+="q"
+                    eazy_verbose_box_event "Filtro árvore" "$root" "$tree_filter"
+                    _eazy_tree_apply_filter
+                    selected=0; first=0
+                else
+                    _eazy_tree_restore
+                    trap - INT TERM HUP
+                    return 1
+                fi
+                ;;
+            $'\x03')
+                _eazy_tree_restore
+                trap - INT TERM HUP
+                return 1
+                ;;
+            *)
+                if [[ "$key" =~ ^[[:print:]]$ ]]; then
+                    tree_filter+="$key"
+                    eazy_verbose_box_event "Filtro árvore" "$root" "$tree_filter"
+                    _eazy_tree_apply_filter
+                    selected=0; first=0
+                fi
+                ;;
+        esac
+    done
+}
+
+eazy_navegar_para_dir_arvore() {
+    local dest="$1" dir_atual_antes
+    [[ -n "$dest" && -d "$dest" ]] || return 1
+    dest="$(cd -- "$dest" 2>/dev/null && pwd -P)" || return 1
+    dir_atual_antes="$(pwd -P 2>/dev/null || pwd)"
+    [[ "$dest" == "$dir_atual_antes" ]] && return 0
+    rm -f "${DUP_MANUAL_FILE:-}" 2>/dev/null || true
+    eazy_ler_cursor_fzf 2>/dev/null || true
+    salvar_posicao_dir "$dir_atual_antes" "${TMP:-1}" "${ULTIMO_ARQUIVO:-}" 2>/dev/null || true
+    salvar_filtro_dir "$dir_atual_antes" "${FZF_QUERY:-}" 2>/dev/null || true
+    FZF_QUERY=""
+    DIRETORIO_ANTERIOR="$dir_atual_antes"
+    if ! cd -- "$dest"; then
+        eazy_beep_dir 2>/dev/null || true
+        return 1
+    fi
+    eazy_beep_dir 2>/dev/null || true
+    ULTIMO_ARQUIVO=""
+    carregar_posicao_dir "$(pwd -P)" 2>/dev/null || true
+    carregar_filtro_dir "$(pwd -P)" 2>/dev/null || true
+    ALVO="$(pwd -P)"
+    ULTIMO_DIR="$(pwd -P)"
+    TMP=1
+    registrar_status 2>/dev/null || true
+    salvar_sessao 2>/dev/null || true
+    return 0
+}
+
+
+
+
 
 # Seleção normal persistente entre diretórios.
 # SELECTED_FILE contém arquivos absolutos; SELECTED_DIRS_FILE contém diretórios
@@ -8535,7 +9132,7 @@ eazy_lista_filtrada_live() {
     fi
     eazy_lista_filtrada "$@"
 }
-export -f eazy_lista_filtrada eazy_lista_filtrada_live eazy_lista_diretorio_fonte obter_lista_rapida eazy_lista_ordenar eazy_caminho_config_real eazy_eh_navegacao eazy_sem_navegacao eazy_refresh_sel_bytes eazy_sql_selection_mark_dirty eazy_sql_selection_set eazy_sql_selection_refresh eazy_sql_selection_refresh_local arquivo_selecao_global adicionar_selecao_global remover_selecao_global expandir_diretorio_selecao remover_selecao_diretorio eazy_toggle_global_item adicionar_selecao_local remover_selecao_local reconstruir_selecao_local eazy_commit_fzf_selected eazy_remark_local_selection eazy_select_visible_global eazy_clear_local_selection eazy_clear_global_confirm eazy_invert_visible_global eazy_build_preselect_load_bind eazy_playlist_alt_enter eazy_expandir_escolha_acoes mostrar_selecao_global eazy_mostrar_hotkeys_modificador eazy_toggle_sel_global_op eazy_editar_fila_downloads 2>/dev/null || true
+export -f _eazy_tree_nav eazy_lista_filtrada eazy_lista_filtrada_live eazy_lista_diretorio_fonte obter_lista_rapida eazy_lista_ordenar eazy_caminho_config_real eazy_eh_navegacao eazy_sem_navegacao eazy_refresh_sel_bytes eazy_sql_selection_mark_dirty eazy_sql_selection_set eazy_sql_selection_refresh eazy_sql_selection_refresh_local arquivo_selecao_global adicionar_selecao_global remover_selecao_global expandir_diretorio_selecao remover_selecao_diretorio eazy_toggle_global_item adicionar_selecao_local remover_selecao_local reconstruir_selecao_local eazy_commit_fzf_selected eazy_remark_local_selection eazy_select_visible_global eazy_clear_local_selection eazy_clear_global_confirm eazy_invert_visible_global eazy_build_preselect_load_bind eazy_playlist_alt_enter eazy_expandir_escolha_acoes mostrar_selecao_global eazy_mostrar_hotkeys_modificador eazy_toggle_sel_global_op eazy_editar_fila_downloads 2>/dev/null || true
 export -f eazy_ctrl_a_fzf_action 2>/dev/null || true
 
 # Salva sessão + limpa cache de busca ao sair
@@ -9195,6 +9792,18 @@ eazy_playlist_cache_invalidate() {
     eazy_lista_cache_invalidate 2>/dev/null || true
 }
 
+eazy_verbose_box_event() {
+    [ "${EAZY_VERBOSE:-0}" = "1" ] || return 0
+    local acao="${1:-…}" arq="${2:-}" extra="${3:-}" line tmp
+    [ -n "${EAZY_VERBOSE_BOX_FILE:-}" ] || return 0
+    line=$(printf '[%(%H:%M:%S)T] %s' -1 "$acao")
+    [ -n "$arq" ] && line="$line | $arq"
+    [ -n "$extra" ] && line="$line | $extra"
+    line=${line//$'\n'/ }
+    line=${line//$'\r'/ }
+    tmp="${EAZY_VERBOSE_BOX_FILE}.tmp.$$"
+    { [ -f "$EAZY_VERBOSE_BOX_FILE" ] && tail -n 4 "$EAZY_VERBOSE_BOX_FILE"; printf '%s\n' "$line"; } > "$tmp" 2>/dev/null && mv -f -- "$tmp" "$EAZY_VERBOSE_BOX_FILE" 2>/dev/null || rm -f -- "$tmp" 2>/dev/null || true
+}
 eazy_status_file() {
     # Default silencioso; só com --verbose / EAZY_VERBOSE=1
     [ "${EAZY_VERBOSE:-0}" = "1" ] || return 0
@@ -9202,6 +9811,7 @@ eazy_status_file() {
     local arq="${2:-}"
     local extra="${3:-}"
     local cols lines short msg
+    eazy_verbose_box_event "$acao" "$arq" "$extra"
     cols=$( { tput cols 2>/dev/null || echo 80; } | tr -cd '0-9' )
     lines=$( { tput lines 2>/dev/null || echo 24; } | tr -cd '0-9' )
     cols=${cols:-80}
@@ -12565,6 +13175,11 @@ eazy_gravar_memo_voz() {
 
 # --- Ctrl-P: menu box de listas ---
 eazy_sql_lists_require() {
+    if [ "${EAZY_NO_LISTS:-0}" = "1" ]; then
+        whiptail --title "Filas e listas desativadas" --msgbox \
+            "Esta sessão foi iniciada com --no-lists. Nenhuma fila/lista SQL foi carregada.\n\nFeche o Eazy e reinicie sem --no-lists para usar Ctrl+P ou inserir itens nas filas." 12 72
+        return 1
+    fi
     [ "${EAZY_IGNORE:-0}" = "1" ] && return 0
     [ "${EAZY_SQL_LISTS_READY:-0}" = "1" ] && return 0
     whiptail --title "Listas SQLite ainda não prontas" --msgbox \
@@ -12572,9 +13187,70 @@ eazy_sql_lists_require() {
     return 1
 }
 
+eazy_sql_list_manage_ctrlp() {
+    local custom_nome custom_count table escolha acao resultado tabela_aberta
+    local -a list_args=()
+    eazy_sql_lists_require || return 1
+    while IFS= read -r -d '' custom_nome && IFS= read -r -d '' custom_count; do
+        list_args+=("l:$custom_nome" "$custom_nome  ($custom_count itens)")
+    done < <(eazy_sql_list_indexer --list-menu0 2>/dev/null)
+    if [ "${#list_args[@]}" -eq 0 ]; then
+        whiptail --title "Gerenciar listas" --msgbox "Nenhuma lista SQL está disponível." 8 52
+        return 1
+    fi
+    escolha=$(whiptail --title "Gerenciar listas SQL" --menu \
+        "Escolha a lista para limpar ou excluir:" 20 78 12 "${list_args[@]}" 3>&1 1>&2 2>&3) || return 1
+    table="${escolha#l:}"
+    acao=$(whiptail --title "Lista SQL: $table" --menu \
+        "Limpar remove só os caminhos; excluir remove a tabela/lista. Nenhum arquivo de mídia será apagado." 14 78 4 \
+        "clear" "Limpar conteúdo (mantém a lista)" \
+        "drop" "Excluir lista SQL" \
+        "back" "Voltar" 3>&1 1>&2 2>&3) || return 1
+    case "$acao" in
+        clear)
+            whiptail --title "Confirmar limpeza" --yesno \
+                "Esvaziar '$table'?\n\nIsso remove apenas os caminhos guardados na lista; os arquivos no disco permanecem intactos." 12 72 || return 1
+            if ! resultado=$(eazy_sql_list_indexer "--list-clear=$table" 2>&1); then
+                whiptail --title "Falha ao limpar lista" --msgbox "$resultado" 10 72
+                return 1
+            fi
+            if [ "$table" = "eazy_internal_last_search" ]; then
+                resultado="$resultado item(ns) removido(s). A próxima busca poderá preencher Última pesquisa novamente."
+            else
+                resultado="$resultado item(ns) removido(s). Nenhum arquivo do disco foi apagado."
+            fi
+            whiptail --title "Lista esvaziada" --msgbox "$resultado" 9 70
+            tabela_aberta=$(eazy_sql_list_table_for_view "${ARQUIVO_PLAYLIST_ABERTO:-}" 2>/dev/null || true)
+            if [ "$tabela_aberta" = "$table" ]; then
+                eazy_sql_list_refresh_view "$table" || true
+                eazy_playlist_cache_invalidate "${ARQUIVO_PLAYLIST_ABERTO:-}" 2>/dev/null || true
+                carregar_posicao_dir "${ARQUIVO_PLAYLIST_ABERTO:-}"
+            fi
+            ;;
+        drop)
+            whiptail --title "Excluir lista SQL" --yesno \
+                "Excluir permanentemente '$table' do banco do Eazy?\n\nA operação remove a tabela e seus caminhos, mas NUNCA apaga os arquivos no disco. Filas fixas não podem ser excluídas; listas migradas de arquivos legados são protegidas." 14 76 || return 1
+            if ! resultado=$(eazy_sql_list_indexer "--list-drop=$table" 2>&1); then
+                whiptail --title "Lista não excluída" --msgbox "$resultado" 11 76
+                return 1
+            fi
+            whiptail --title "Lista excluída" --msgbox \
+                "A lista '$table' foi removida do banco. Nenhum arquivo do disco foi apagado.$([ "$table" = "eazy_internal_last_search" ] && printf '\nUma nova busca poderá recriar Última pesquisa.')" 10 72
+            tabela_aberta=$(eazy_sql_list_table_for_view "${ARQUIVO_PLAYLIST_ABERTO:-}" 2>/dev/null || true)
+            if [ "$tabela_aberta" = "$table" ]; then
+                MODO_PLAYLIST=0; ARQUIVO_PLAYLIST_ABERTO=""
+                ALVO="$(pwd -P)"; ULTIMO_DIR="$ALVO"; TMP=1
+                carregar_posicao_dir "$ALVO"
+            fi
+            ;;
+        *) return 1 ;;
+    esac
+    return 0
+}
+
 eazy_menu_listas_ctrlp() {
-    local n1 n2 n3 nh nd ns escolha custom_nome custom_count sql_table sql_view
-    local menu_args=()
+    local n1 n2 n3 nh nd ns escolha custom_nome custom_count last_search_count sql_table sql_view
+    local -a menu_args=() custom_args=()
     eazy_sql_lists_require || return 1
     if [ "${EAZY_IGNORE:-0}" = "1" ]; then
         touch "$PLAYLIST_1" "$PLAYLIST_2" "$PLAYLIST_3" 2>/dev/null || true
@@ -12592,27 +13268,36 @@ eazy_menu_listas_ctrlp() {
         ns=$(grep -cve '^[[:space:]]*$' "${SELECTED_FILE:-/dev/null}" 2>/dev/null || echo 0)
     fi
     ns=$(printf '%s' "$ns" | tr -cd '0-9'); ns=${ns:-0}
+    if [ "${EAZY_IGNORE:-0}" != "1" ]; then
+        while IFS= read -r -d '' custom_nome && IFS= read -r -d '' custom_count; do
+            case "$custom_nome" in temp_playlist_1|temp_playlist_2|temp_playlist_3) continue ;; esac
+            if [ "$custom_nome" = "eazy_internal_last_search" ]; then
+                last_search_count="$custom_count"
+            else
+                custom_args+=("c:$custom_nome" "$custom_nome  ($custom_count itens)")
+            fi
+        done < <(eazy_sql_list_indexer --list-menu0 2>/dev/null)
+    fi
+    if [ "${EAZY_IGNORE:-0}" != "1" ]; then
+        menu_args+=("manage-sql" "Zerar/apagar uma lista SQL")
+    fi
     menu_args+=(
-        "dir"  "Diretorio atual  ($(pwd -P))"
+        "dir"  "Diretório atual"
         "1"    "Fila 1  ($n1 itens)"
         "2"    "Fila 2  ($n2 itens)"
         "3"    "Fila 3  ($n3 itens)"
         "global" "Seleção global  ($ns itens)"
         "hist" "Historico  ($nh itens)"
-        "dup"  "Duplicados  ($nd itens)"
     )
-    if [ "${EAZY_IGNORE:-0}" != "1" ]; then
-        while IFS= read -r -d '' custom_nome && IFS= read -r -d '' custom_count; do
-            case "$custom_nome" in temp_playlist_1|temp_playlist_2|temp_playlist_3) continue ;; esac
-            if [ "$custom_nome" = "eazy_internal_last_search" ]; then
-                menu_args+=("c:$custom_nome" "Última pesquisa  ($custom_count itens)")
-            else
-                menu_args+=("c:$custom_nome" "$custom_nome  ($custom_count itens)")
-            fi
-        done < <(eazy_sql_list_indexer --list-menu0 2>/dev/null)
+    if [ -n "${last_search_count:-}" ]; then
+        menu_args+=("c:eazy_internal_last_search" "Última pesquisa  ($last_search_count itens)")
     fi
-    escolha=$(whiptail --title "Ctrl-P — Listas e filas" --menu \
-        "Escolha a lista a abrir:" 22 78 12 "${menu_args[@]}" 3>&1 1>&2 2>&3) || return 1
+    menu_args+=("dup" "Duplicados  ($nd itens)")
+    if [ "${EAZY_IGNORE:-0}" != "1" ]; then
+        menu_args+=("${custom_args[@]}")
+    fi
+    escolha=$(whiptail --notags --title "Ctrl-P — Listas e filas" --menu \
+        "Escolha uma lista ou ação:" 20 68 12 "${menu_args[@]}" 3>&1 1>&2 2>&3) || return 1
     local posicao_origem; posicao_origem="$(pwd -P)"
     if [ "${MODO_PLAYLIST:-0}" -eq 1 ] && [ -f "${ARQUIVO_PLAYLIST_ABERTO:-}" ]; then
         posicao_origem="$ARQUIVO_PLAYLIST_ABERTO"
@@ -12624,6 +13309,9 @@ eazy_menu_listas_ctrlp() {
     salvar_posicao_dir "$posicao_origem" "${TMP:-1}" "${ULTIMO_ARQUIVO:-}"
     MODO_BUSCA=0; MODO_DOWNLOAD=0
     case "$escolha" in
+        manage-sql)
+            eazy_sql_list_manage_ctrlp || return 1
+            ;;
         dir)
             [ "${MODO_DUP:-0}" -eq 1 ] && eazy_dup_salvar_lista 2>/dev/null || true
             MODO_DUP=0; MODO_PLAYLIST=0; ARQUIVO_PLAYLIST_ABERTO=""
@@ -13134,15 +13822,22 @@ eazy_path_from_row() {
 
 # Une o salvamento do cursor à atualização do rodapé para usar uma ação de foco só.
 eazy_focus_update() {
-    local idx="${1:-}" row="${2:-}"
+    local idx="${1:-}" row="${2:-}" path line
+    local version="${EAZY_VERSION_LABEL:-${EAZY_NAME:-Eazy} ${EAZY_VERSION:-?} rev.${EAZY_REVISION:-?}}"
     eazy_sync_cursor "$idx" "$row"
-    eazy_path_from_row "$row"
+    path=$(eazy_path_from_row "$row")
+    printf '%s  |  📍 %s\n' "$version" "$path"
+    if [ "${EAZY_VERBOSE:-0}" = "1" ] && [ -s "${EAZY_VERBOSE_BOX_FILE:-}" ]; then
+        while IFS= read -r line; do
+            printf '  %s\n' "$line"
+        done < <(tail -n 4 "$EAZY_VERBOSE_BOX_FILE" 2>/dev/null)
+    fi
 }
-
 # Em fzf antigo, o próprio comando de preview também mantém o cursor sincronizado.
 eazy_focus_preview() {
     local idx="${1:-}" row="${2:-}"
     eazy_sync_cursor "$idx" "$row"
+    printf '%s\n\n' "${EAZY_VERSION_LABEL:-${EAZY_NAME:-Eazy} ${EAZY_VERSION:-?} rev.${EAZY_REVISION:-?}}"
     eazy_preview "$row"
 }
 
@@ -17301,7 +17996,7 @@ fi
 registrar_status
 
 # Preview precisa estar exportado para o subprocess do fzf
-export -f eazy_path_from_row eazy_focus_update eazy_focus_preview eazy_status_file eazy_status_file_clear eazy_ensure_selection eazy_ensure_tmp eazy_term_log eazy_preview eazy_status_header eazy_sync_cursor formatar_bytes_label tamanho_caminho somar_selecao_bytes info_disco caminho_absoluto eazy_dup_path eazy_dup_db eazy_dup_refresh_selection_views eazy_dup_result_paths0 eazy_dup_normalize_selection eazy_dup_normalize_fixed eazy_dup_toggle_path eazy_dup_select_all eazy_dup_clear_all eazy_dup_invert eazy_dup_amostra_f12 eazy_dup_select_fixed eazy_dup_refresh_lista eazy_dup_salvar_lista eazy_dup_carregar_lista eazy_dup_lista_tem_itens eazy_dup_limpar_lista contar_dup_lista selecionar_um_duplicado_por_grupo 2>/dev/null || true
+export -f eazy_path_from_row eazy_verbose_box_event eazy_focus_update eazy_focus_preview eazy_status_file eazy_status_file_clear eazy_ensure_selection eazy_ensure_tmp eazy_term_log eazy_preview eazy_status_header eazy_sync_cursor formatar_bytes_label tamanho_caminho somar_selecao_bytes info_disco caminho_absoluto eazy_dup_path eazy_dup_db eazy_dup_refresh_selection_views eazy_dup_result_paths0 eazy_dup_normalize_selection eazy_dup_normalize_fixed eazy_dup_toggle_path eazy_dup_select_all eazy_dup_clear_all eazy_dup_invert eazy_dup_amostra_f12 eazy_dup_select_fixed eazy_dup_refresh_lista eazy_dup_salvar_lista eazy_dup_carregar_lista eazy_dup_lista_tem_itens eazy_dup_limpar_lista contar_dup_lista selecionar_um_duplicado_por_grupo 2>/dev/null || true
 export -f eazy_lista_filtrada eazy_lista_filtrada_live eazy_lista_diretorio_fonte obter_lista_rapida eazy_lista_ordenar eazy_caminho_config_real 2>/dev/null || true
 
 # fzf mais novo diferencia Ctrl+Backspace; versões antigas o reportam como Ctrl+H.
@@ -17705,7 +18400,7 @@ while true; do
     rm -f -- "$EAZY_ALT_ENTER_FILE"
     export EAZY_ALT_ENTER_FILE
     eazy_keys_set_defaults
-    FZF_EXPECT="f1,f2,f3,f4,f5,f6,f7,f8,f12,ctrl-h,alt-v,alt-x,alt-q,${EAZY_FZF_BACKSPACE_EXPECT}${EAZY_FZF_TERM_KEY:+${EAZY_FZF_TERM_KEY},}X"
+    FZF_EXPECT="f1,f2,f3,f4,f5,f6,f7,f8,f12,ctrl-h,alt-v,alt-x,alt-q,left,right,${EAZY_FZF_BACKSPACE_EXPECT}${EAZY_FZF_TERM_KEY:+${EAZY_FZF_TERM_KEY},}X"
     for _k in "$KEY_DELETE" "$KEY_DELETE_DISK" "$KEY_INSERT" "$KEY_SAVE" "$KEY_PLAYLIST" \
               "$KEY_SEARCH" "$KEY_QUEUES" "$KEY_DUPES" "$KEY_DOWNLOADS" "$KEY_NOTES" \
               "$KEY_QUIT2" "$KEY_COPY" "$KEY_MOVE" "$KEY_HISTORY" "$KEY_EXPORT" \
@@ -17831,6 +18526,7 @@ while true; do
     saida_fzf=$(eazy_lista_filtrada "$FZF_QUERY" | fzf --multi --ansi \
         "${FZF_LISTEN_ARGS[@]}" \
         --disabled \
+        --no-clear \
         --print-query \
         --query="$FZF_QUERY" \
         --expect="$FZF_EXPECT" \
@@ -18107,6 +18803,14 @@ while true; do
         continue
     elif [ "$tecla" = "ctrl-l" ]; then
         eazy_ir_para_pasta "${escolha:-${cursor_raw:-}}" || true
+        continue
+    elif [ "$tecla" = "left" ] || [ "$tecla" = "right" ]; then
+        # Só monta a caixinha no mesmo shell — sem execute, sem script externo
+        EAZY_TREE_SELECTED=""
+        if _eazy_tree_nav "$(pwd -P)" && [[ -n "${EAZY_TREE_SELECTED:-}" ]]; then
+            # Enter no painel confirma exatamente a linha destacada.
+            eazy_navegar_para_dir_arvore "$EAZY_TREE_SELECTED" || true
+        fi
         continue
     elif [ "$tecla" = "ctrl-]" ] || [ "$tecla" = "ctrl-plus" ] || [ "$tecla" = "ctrl-*" ] || [ "$tecla" = "alt-plus" ]; then
         # Ctrl++ / atalhos alternativos: adicionar pasta atual aos favoritos

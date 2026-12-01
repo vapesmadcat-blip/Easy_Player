@@ -16,8 +16,8 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERSION = "5.2.0"
-REVISION = 51
+VERSION = "5.3.0"
+REVISION = 17
 COLOR = False
 CONFIG_FILE = Path(os.environ.get("APPDATA", Path.home() / "AppData" / "Roaming")) / "Easy" / "integration.json"
 M3U_HELPER = Path(__file__).resolve().with_name("eazy-convert-m3u.py")

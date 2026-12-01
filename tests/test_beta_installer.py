@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regression checks for the user-local rev.56 beta installer."""
+"""Regression checks for the user-local rev.17 beta installer."""
 import re
 import stat
 import unittest

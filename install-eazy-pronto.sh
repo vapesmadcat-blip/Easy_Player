@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Instalação local do Easy 5.2.0 rev.56 beta sem sudo.
+# Instalação local do Easy 5.3.0 rev.17 beta sem sudo.
 # Baixa todos os componentes primeiro e só então os instala em ~/.local/bin.
 set -euo pipefail
 
-VERSION="5.2.0"
-REVISION="56"
+VERSION="5.3.0"
+REVISION="17"
 BASE="https://raw.githubusercontent.com/vapesmadcat-blip/Easy_Player/main"
 BIN="${HOME}/.local/bin"
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/eazy-install.XXXXXX")"

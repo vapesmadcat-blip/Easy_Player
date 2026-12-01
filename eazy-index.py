@@ -1335,6 +1335,34 @@ def list_clear(db: sqlite3.Connection, table: str) -> int:
     return removed
 
 
+def list_drop(db: sqlite3.Connection, table: str) -> int:
+    table = list_registered(db, table)
+    folded = table.casefold()
+    if folded in {name.casefold() for name in LIST_FIXED}:
+        raise ValueError("as três filas fixas não podem ser excluídas; use --list-clear para esvaziar uma fila")
+    source = db.execute(
+        f"SELECT source_file FROM {quote_identifier(LIST_REGISTRY)} "
+        "WHERE table_name=? COLLATE NOCASE", (table,)
+    ).fetchone()
+    if not source:
+        raise ValueError(f"a lista SQLite {table!r} não está registrada")
+    if folded == LAST_SEARCH_TABLE.casefold():
+        if source[0] != LAST_SEARCH_SOURCE:
+            raise ValueError(f"o nome reservado {LAST_SEARCH_TABLE!r} pertence a outra lista/tabela")
+    elif source[0] != "@eazy-sql:" + table:
+        raise ValueError(
+            f"a lista {table!r} veio de arquivo legado; ela não pode ser excluída pelo Eazy "
+            "enquanto a origem preservada existir. Você pode limpar seu conteúdo."
+        )
+    with db:
+        db.execute(f"DROP TABLE {quote_identifier(table)}")
+        db.execute(
+            f"DELETE FROM {quote_identifier(LIST_REGISTRY)} WHERE table_name=? COLLATE NOCASE",
+            (table,),
+        )
+    return 1
+
+
 def list_menu0(db: sqlite3.Connection) -> None:
     rows = db.execute(
         f"SELECT table_name,entry_count FROM {quote_identifier(LIST_REGISTRY)} "
@@ -1363,6 +1391,17 @@ def list_export0(db: sqlite3.Connection, table: str) -> None:
         f"SELECT path FROM {quote_identifier(table)} ORDER BY position"
     ):
         sys.stdout.buffer.write(path.encode("utf-8", "surrogateescape") + b"\0")
+
+
+def direct_scope_has_indexed_rows(db: sqlite3.Connection, root: str,
+                                  excluded: str = "", excluded_prefix: str = "") -> bool:
+    """Check direct scope with the path and parent indexes rather than catalog scan."""
+    where = "(path=? OR parent=?)"
+    params: list[object] = [root, root]
+    if excluded:
+        where += " AND path<>? AND substr(path,1,?)<>?"
+        params.extend([excluded, len(excluded_prefix), excluded_prefix])
+    return db.execute(f"SELECT 1 FROM files WHERE {where} LIMIT 1", params).fetchone() is not None
 
 
 def main():
@@ -1406,6 +1445,7 @@ def main():
     ap.add_argument("--list-replace0", metavar="TABLE", help="substitui a lista pelo fluxo NUL-delimitado, preservando ordem e duplicatas")
     ap.add_argument("--list-last-search-replace0", action="store_true", help="cria/substitui a tabela interna Última pesquisa")
     ap.add_argument("--list-clear", metavar="TABLE", help="esvazia uma lista sem remover sua tabela")
+    ap.add_argument("--list-drop", metavar="TABLE", help="exclui uma lista SQL personalizada criada pelo Eazy")
     ap.add_argument("--selection-toggle-local", metavar="PATH", help="alterna selected entre 0 e 1")
     ap.add_argument("--selection-toggle-ui", metavar="PATH", help="alterna seleção e retorna estatísticas atualizadas da interface")
     ap.add_argument("--selection-toggle-directory-ui", metavar="PATH", help="alterna uma pasta e seus arquivos NUL de stdin, retornando estatísticas")
@@ -1443,7 +1483,7 @@ def main():
     write_mode = bool(
         args.init or args.scan0 or args.scan_tree or args.sync_dir or args.history_sync0 or args.history_sync_file or args.history_record or args.history_remove or args.history_remove0 or args.history_clear
         or args.list_init or args.list_create or args.list_append0 or args.list_remove0
-        or args.list_replace0 or args.list_last_search_replace0 or args.list_clear
+        or args.list_replace0 or args.list_last_search_replace0 or args.list_clear or args.list_drop
         or args.selection_toggle_local or args.selection_toggle_ui or args.selection_toggle_directory_ui
         or args.selection_set or args.selection_set0 is not None or args.selection_invert0 or args.selection_toggle_all0 or args.selection_promote or args.selection_clear or args.selection_import_file
         or args.dup_marks_set0 or args.dup_marks_invert0 or args.dup_marks_toggle or args.dup_marks_clear or args.dup_marks_copy_fixed
@@ -1559,6 +1599,16 @@ def main():
             changed = list_clear(db, args.list_clear)
         except (sqlite3.DatabaseError, ValueError) as exc:
             print(f"Erro ao limpar lista SQLite: {exc}", file=sys.stderr)
+            db.close()
+            return 1
+        print(changed)
+        db.close()
+        return 0
+    if args.list_drop:
+        try:
+            changed = list_drop(db, args.list_drop)
+        except (sqlite3.DatabaseError, ValueError) as exc:
+            print(f"Erro ao excluir lista SQLite: {exc}", file=sys.stderr)
             db.close()
             return 1
         print(changed)
@@ -1926,6 +1976,16 @@ def main():
         excluded = os.path.realpath(args.exclude_path) if args.exclude_path else ""
         excluded_prefix = excluded.rstrip(os.sep) + os.sep if excluded and excluded != os.sep else os.sep
         for query_root in roots:
+            if args.direct:
+                indexed = direct_scope_has_indexed_rows(
+                    db, query_root, excluded, excluded_prefix
+                )
+                # Uma pasta vazia continua sendo uma consulta válida; o --direct
+                # não precisa vasculhar o catálogo SQLite para reconhecer isso.
+                if not indexed and not os.path.isdir(query_root):
+                    db.close()
+                    return 2
+                continue
             one_root_where, one_root_params = scope_predicate([query_root])
             check_where = one_root_where
             check_params = list(one_root_params)
