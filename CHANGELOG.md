@@ -1,3 +1,37 @@
+## 5.3.0 rev.22 — atalho por data e contagem para assinaturas de diretório
+
+- Guarda um corte temporal em nanossegundos junto ao MD5 raso e, numa atualização repetida, dispensa recalcular o digest quando as contagens de arquivos/subpastas continuam iguais e nenhuma data de arquivo, subpasta ou pasta é posterior ao corte.
+- Mudanças, arquivos adicionados/removidos/renomeados e diretórios novos continuam invalidados; bancos existentes recebem a coluna nova sem perder as assinaturas já salvas.
+- Testes locais sintéticos mediram cerca de 24% menos tempo na árvore de 4.000 arquivos e 26% numa pasta direta de 6.000 entradas, em filesystem do sandbox; isso não representa WSL/DrvFs.
+- Mantém esta cópia de teste na rev.22; não instala, publica nem atualiza repositório/instalador.
+
+## 5.3.0 rev.21 — três indicadores de progresso
+
+- Mantém as etapas e os textos existentes e numera cada fase (`1/4`, `2/4` etc.) nas telas de atualização SQLite e busca de duplicados.
+- Acrescenta três indicadores da mesma largura: pulso animado de atividade, percentual da etapa e percentual geral da operação.
+- A busca de duplicados mantém o pulso ativo também durante ordenações e comparações bloqueantes, atualizando a tela por um ticker temporário que é encerrado ao concluir.
+- Atualiza revisão, ajuda e testes somente na cópia local; não instala nem publica.
+
+## 5.3.0 rev.20 — gauges de progresso
+
+- Mantém os textos e as etapas existentes e acrescenta dois gauges da mesma largura: etapa atual e progresso geral da operação.
+- O gauge da etapa mostra avanço em incrementos de 5%; o geral distribui o avanço igualmente pelas quatro fases da atualização SQLite e pelas seis fases da busca de duplicados.
+- Nas fases sem total conhecido, o gauge da etapa usa um marcador móvel em vez de inventar uma porcentagem.
+- Atualiza revisão local, ajuda e testes; não instala nem publica.
+
+## 5.3.0 rev.19 — caminho Unix e Windows
+
+- “Mostrar caminho” agora exibe dois campos: o caminho completo Unix/Linux e sua conversão Windows, por exemplo `C:\Users\...` em vez de `/mnt/c/Users/...`.
+- Usa `wslpath` quando disponível e tem fallback para caminhos de unidades WSL montadas em `/mnt/<letra>`; caminhos Linux sem unidade Windows mostram essa indisponibilidade claramente.
+- Avança a revisão local para 19 e atualiza a ajuda e os testes de regressão.
+
+## 5.3.0 rev.18 — moldura contextual e filtros imediatos
+
+- Em listas, Histórico e playlists, a interface usa moldura dupla dourada; na navegação normal, mantém a moldura arredondada azul.
+- F5/F6/F7 agora filtram também os resultados da busca recursiva e mantêm o cache bruto e a lista SQL “Última pesquisa” sem alteração.
+- Remove F6 da seleção múltipla; Ctrl+Espaço e Alt+Enter continuam disponíveis para seleção inteira.
+- Avança a revisão local para 18 e atualiza a ajuda e os testes de regressão.
+
 ## 5.3.0 rev.17 — instruções de instalação e pacote para teste
 
 - Corrige o bloco manual de instalação: entra primeiro na pasta de fontes do usuário no WSL, baixa ali o pacote e checksum, valida o checksum e só então instala.

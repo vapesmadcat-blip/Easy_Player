@@ -69,7 +69,8 @@ CREATE TABLE IF NOT EXISTS directory_signatures (
     file_count INTEGER NOT NULL DEFAULT 0,
     total_bytes INTEGER NOT NULL DEFAULT 0,
     dir_count INTEGER NOT NULL DEFAULT 0,
-    scanned_at INTEGER NOT NULL DEFAULT 0
+    scanned_at INTEGER NOT NULL DEFAULT 0,
+    scanned_at_ns INTEGER NOT NULL DEFAULT 0
 );
 """
 
@@ -113,8 +114,12 @@ def db_open(path: str) -> sqlite3.Connection:
         "CREATE TABLE IF NOT EXISTS directory_signatures ("
         "path TEXT PRIMARY KEY, signature TEXT NOT NULL, "
         "file_count INTEGER NOT NULL DEFAULT 0, total_bytes INTEGER NOT NULL DEFAULT 0, "
-        "dir_count INTEGER NOT NULL DEFAULT 0, scanned_at INTEGER NOT NULL DEFAULT 0)"
+        "dir_count INTEGER NOT NULL DEFAULT 0, scanned_at INTEGER NOT NULL DEFAULT 0, "
+        "scanned_at_ns INTEGER NOT NULL DEFAULT 0)"
     )
+    signature_cols = {row[1] for row in db.execute("PRAGMA table_info(directory_signatures)")}
+    if "scanned_at_ns" not in signature_cols:
+        db.execute("ALTER TABLE directory_signatures ADD COLUMN scanned_at_ns INTEGER NOT NULL DEFAULT 0")
     schema_version = db.execute("PRAGMA user_version").fetchone()[0]
     if schema_version < 1:
         db.execute(
@@ -123,6 +128,9 @@ def db_open(path: str) -> sqlite3.Connection:
             "WHERE extension='.ts' AND kind='video'"
         )
         db.execute("PRAGMA user_version=1")
+        schema_version = 1
+    if schema_version < 2:
+        db.execute("PRAGMA user_version=2")
     db.commit()
     return db
 
@@ -673,19 +681,20 @@ def iter_nul_paths(stream):
 
 
 def write_progress(progress_file: str, processed: int, path: str,
-                   phase: str = "indexando", total: int = 0) -> None:
+                   phase: str = "indexando", total: int = 0,
+                   stage_count: int = 4) -> None:
     target = Path(progress_file)
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_name(target.name + f".{os.getpid()}.tmp")
     display_path = str(path).replace("\t", "\\t").replace("\r", "\\r").replace("\n", "\\n")
     with temp.open("w", encoding="utf-8", errors="replace") as fh:
-        fh.write(f"{phase}\t{processed}\t{total}\t{display_path}\n")
+        fh.write(f"{phase}\t{processed}\t{total}\t{display_path}\t{stage_count}\n")
     os.replace(temp, target)
 
 
 def scan(db: sqlite3.Connection, paths, progress_file=None, quiet=False,
          delete_parents=None, preloaded_stats=None, exclude_path=None,
-         total_count=0, deduplicate_paths=True):
+         total_count=0, deduplicate_paths=True, stage_count=4):
     seen = set() if deduplicate_paths else None
     processed = changed = removed = revived = 0
     last_progress = 0.0
@@ -750,9 +759,12 @@ def scan(db: sqlite3.Connection, paths, progress_file=None, quiet=False,
             if progress_file:
                 now = time.monotonic()
                 if processed % 128 == 0 or now - last_progress >= 0.5:
-                    write_progress(progress_file, processed, path, "indexando", total_count)
+                    write_progress(progress_file, processed, path, "indexando", total_count, stage_count)
                     last_progress = now
 
+        if progress_file:
+            write_progress(progress_file, processed, "", "indexando",
+                           total_count, stage_count)
         if delete_parents is None:
             parents = sorted({os.path.dirname(p) for p in seen}) if seen is not None else []
         else:
@@ -765,7 +777,7 @@ def scan(db: sqlite3.Connection, paths, progress_file=None, quiet=False,
             for parent_number, parent in enumerate(parents, 1):
                 if progress_file:
                     write_progress(progress_file, cleanup_checked, parent,
-                                   "limpando", cleanup_total)
+                                   "limpando", cleanup_total, stage_count)
                 stale = db.execute(
                     "SELECT path,kind,deleted FROM files WHERE parent=?", (parent,)
                 ).fetchall()
@@ -775,7 +787,7 @@ def scan(db: sqlite3.Connection, paths, progress_file=None, quiet=False,
                         progress_now = time.monotonic()
                         if cleanup_checked % 128 == 0 or progress_now - cleanup_last_progress >= 0.5:
                             write_progress(progress_file, cleanup_checked, parent,
-                                           "limpando", cleanup_total)
+                                           "limpando", cleanup_total, stage_count)
                             cleanup_last_progress = progress_now
                     if (seen is not None and stale_path in seen) or was_deleted:
                         continue
@@ -800,9 +812,10 @@ def scan(db: sqlite3.Connection, paths, progress_file=None, quiet=False,
                         pass
                 if progress_file and (parent_number == 1 or parent_number % 32 == 0):
                     write_progress(progress_file, cleanup_checked, parent,
-                                   "limpando", cleanup_total)
-    if progress_file:
-        write_progress(progress_file, processed, "", "indexando", total_count)
+                                   "limpando", cleanup_total, stage_count)
+    if progress_file and parents:
+        write_progress(progress_file, cleanup_checked, "", "limpeza_concluida",
+                       cleanup_checked, stage_count)
     if not quiet:
         sys.stdout.flush()
     return {"processed": processed, "changed": changed, "removed": removed, "revived": revived}
@@ -855,16 +868,25 @@ def _finish_directory_signature(root_st, accumulator) -> str:
     return digest.hexdigest()
 
 
-def directory_snapshot(root: str, root_st=None, exclude_path=None):
-    """Read one directory once, returning its MD5 signature, entries and counts."""
+def directory_snapshot(root: str, root_st=None, exclude_path=None,
+                       scanned_at_ns: int = 0, expected_counts=None):
+    """Read immediate entries; skip MD5 when nothing is newer and counts match.
+
+    The stored scan-start time is a conservative cutoff. Root timestamps also
+    invalidate the shortcut so additions, deletions and renames are noticed.
+    Child directory signatures are checked independently by scan_tree.
+    """
     root = os.path.abspath(root)
     root_st = root_st or os.stat(root, follow_symlinks=False)
     if not stat.S_ISDIR(root_st.st_mode):
         raise NotADirectoryError(root)
     excluded = os.path.realpath(exclude_path) if exclude_path else ""
     excluded_prefix = excluded.rstrip(os.sep) + os.sep if excluded else ""
-    accumulator = _new_directory_accumulator()
     children = []
+    file_count = total_bytes = dir_count = 0
+    can_skip_hash = bool(scanned_at_ns and expected_counts is not None)
+    if can_skip_hash and max(root_st.st_mtime_ns, root_st.st_ctime_ns) > scanned_at_ns:
+        can_skip_hash = False
     with os.scandir(root) as entries:
         for entry in entries:
             path = os.path.abspath(entry.path)
@@ -876,11 +898,21 @@ def directory_snapshot(root: str, root_st=None, exclude_path=None):
                 raise OSError(f"Não foi possível conferir {entry.path}: {exc}") from exc
             if stat.S_ISDIR(st.st_mode) or stat.S_ISREG(st.st_mode):
                 children.append((path, st))
-                _add_directory_entry(accumulator, path, st)
+                if stat.S_ISDIR(st.st_mode):
+                    dir_count += 1
+                else:
+                    file_count += 1
+                    total_bytes += st.st_size
+                if can_skip_hash and max(st.st_mtime_ns, st.st_ctime_ns) > scanned_at_ns:
+                    can_skip_hash = False
+    counts = (file_count, total_bytes, dir_count)
+    if can_skip_hash and (file_count, dir_count) == tuple(expected_counts):
+        return root_st, None, children, counts
+    accumulator = _new_directory_accumulator()
+    for path, st in children:
+        _add_directory_entry(accumulator, path, st)
     signature = _finish_directory_signature(root_st, accumulator)
-    counts = (accumulator[3], accumulator[4], accumulator[5])
     return root_st, signature, children, counts
-
 
 def directory_metadata_signature(root: str, exclude_path=None):
     """Return the v2 MD5 signature of this directory's immediate indexed entries."""
@@ -917,15 +949,24 @@ def sync_directory(db: sqlite3.Connection, root: str, exclude_path=None,
         except (OSError, sqlite3.Error):
             # Falha de verificação nunca autoriza ignorar a reconciliação normal.
             pass
-    root_st, signature, children, counts = directory_snapshot(
-        root, exclude_path=excluded
-    )
-
     cached = db.execute(
-        "SELECT signature,file_count,total_bytes,dir_count FROM directory_signatures WHERE path=?",
-        (root,),
+        "SELECT signature,file_count,total_bytes,dir_count,scanned_at_ns "
+        "FROM directory_signatures WHERE path=?", (root,)
     ).fetchone()
+    scan_started_ns = time.time_ns()
+    root_st, signature, children, counts = directory_snapshot(
+        root, exclude_path=excluded,
+        scanned_at_ns=(cached[4] if cached else 0),
+        expected_counts=((cached[1], cached[3]) if cached else None),
+    )
+    if cached and signature is None:
+        return {"processed": cached[1] + cached[3] + 1, "changed": 0, "removed": 0,
+                "revived": 0, "files": cached[1], "bytes": cached[2]}
     if cached and cached[0] == signature:
+        if scan_started_ns > cached[4]:
+            with db:
+                db.execute("UPDATE directory_signatures SET scanned_at_ns=? WHERE path=?",
+                           (scan_started_ns, root))
         return {"processed": cached[1] + cached[3] + 1, "changed": 0, "removed": 0,
                 "revived": 0, "files": cached[1], "bytes": cached[2]}
 
@@ -940,11 +981,12 @@ def sync_directory(db: sqlite3.Connection, root: str, exclude_path=None,
     file_count, total_bytes, dir_count = counts
     with db:
         db.execute(
-            "INSERT INTO directory_signatures(path,signature,file_count,total_bytes,dir_count,scanned_at) "
-            "VALUES(?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET "
+            "INSERT INTO directory_signatures(path,signature,file_count,total_bytes,dir_count,scanned_at,scanned_at_ns) "
+            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET "
             "signature=excluded.signature,file_count=excluded.file_count, "
-            "total_bytes=excluded.total_bytes,dir_count=excluded.dir_count,scanned_at=excluded.scanned_at",
-            (root, signature, file_count, total_bytes, dir_count, int(time.time())),
+            "total_bytes=excluded.total_bytes,dir_count=excluded.dir_count,"
+            "scanned_at=excluded.scanned_at,scanned_at_ns=excluded.scanned_at_ns",
+            (root, signature, file_count, total_bytes, dir_count, int(time.time()), scan_started_ns),
         )
     result.update({"files": file_count, "bytes": total_bytes})
     return result
@@ -970,6 +1012,7 @@ def scan_tree(db: sqlite3.Connection, root: str, progress_file=None,
     stack = [(root, root_st)]
     changed_dirs = set()
     pending_signatures = {}
+    pending_scan_times = {}
     scheduled_dirs = set()
     checked_dirs = unchanged_dirs = path_count = 0
     last_progress = 0.0
@@ -994,22 +1037,29 @@ def scan_tree(db: sqlite3.Connection, root: str, progress_file=None,
             current, current_st = stack.pop()
             if excluded and (current == excluded or current.startswith(excluded_prefix)):
                 continue
+            current_st = os.stat(current, follow_symlinks=False)
+            scan_started_ns = time.time_ns()
+            cached = db.execute(
+                "SELECT signature,file_count,total_bytes,dir_count,scanned_at_ns "
+                "FROM directory_signatures WHERE path=?", (current,)
+            ).fetchone()
             _root_st, signature, children, counts = directory_snapshot(
-                current, current_st, exclude_path=excluded
+                current, current_st, exclude_path=excluded,
+                scanned_at_ns=(cached[4] if cached else 0),
+                expected_counts=((cached[1], cached[3]) if cached else None),
             )
             checked_dirs += 1
-            cached = db.execute(
-                "SELECT signature FROM directory_signatures WHERE path=?", (current,)
-            ).fetchone()
-            changed = not cached or cached[0] != signature
+            changed = not cached or (signature is not None and cached[0] != signature)
             if changed:
                 changed_dirs.add(current)
-                pending_signatures[current] = (signature, *counts)
+                pending_signatures[current] = (signature, *counts, scan_started_ns)
                 add_record(path_spool, current, current_st)
                 for child, child_st in children:
                     add_record(path_spool, child, child_st)
             else:
                 unchanged_dirs += 1
+                if signature is not None and scan_started_ns > cached[4]:
+                    pending_scan_times[current] = scan_started_ns
                 if current == root:
                     # Keep the chosen root row present even when its contents are cached.
                     add_record(path_spool, current, current_st)
@@ -1020,7 +1070,7 @@ def scan_tree(db: sqlite3.Connection, root: str, progress_file=None,
                 now = time.monotonic()
                 if checked_dirs == 1 or checked_dirs % 32 == 0 or now - last_progress >= 0.5:
                     write_progress(progress_file, checked_dirs, current,
-                                   "verificando", 0)
+                                   "verificando", 0, 0)
                     last_progress = now
 
         def iter_spooled_paths():
@@ -1040,30 +1090,42 @@ def scan_tree(db: sqlite3.Connection, root: str, progress_file=None,
                                      st_ctime_ns=ctime_ns, st_dev=device, st_ino=inode)
                 yield path, st
 
+        progress_stage_count = 4 if pending_signatures else 2
         if progress_file:
-            write_progress(progress_file, 0, root, "indexando", path_count)
+            write_progress(progress_file, 0, root, "indexando", path_count,
+                           progress_stage_count)
         result = scan(
             db, iter_spooled_paths(), progress_file=progress_file, quiet=True,
             delete_parents=changed_dirs, exclude_path=excluded,
             total_count=path_count, deduplicate_paths=False,
+            stage_count=progress_stage_count,
         )
     if pending_signatures:
         now = int(time.time())
         signature_sql = (
-            "INSERT INTO directory_signatures(path,signature,file_count,total_bytes,dir_count,scanned_at) "
-            "VALUES(?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET "
+            "INSERT INTO directory_signatures(path,signature,file_count,total_bytes,dir_count,scanned_at,scanned_at_ns) "
+            "VALUES(?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET "
             "signature=excluded.signature,file_count=excluded.file_count, "
-            "total_bytes=excluded.total_bytes,dir_count=excluded.dir_count,scanned_at=excluded.scanned_at"
+            "total_bytes=excluded.total_bytes,dir_count=excluded.dir_count,"
+            "scanned_at=excluded.scanned_at,scanned_at_ns=excluded.scanned_at_ns"
         )
         with db:
             for number, (directory, values) in enumerate(pending_signatures.items(), 1):
-                db.execute(signature_sql, (directory, *values, now))
+                signature, file_count, total_bytes, dir_count, scanned_at_ns = values
+                db.execute(signature_sql,
+                           (directory, signature, file_count, total_bytes, dir_count, now, scanned_at_ns))
                 if progress_file and (number == 1 or number % 128 == 0):
                     write_progress(progress_file, number, directory,
-                                   "assinando", len(pending_signatures))
+                                   "assinando", len(pending_signatures), progress_stage_count)
+    if pending_scan_times:
+        with db:
+            db.executemany(
+                "UPDATE directory_signatures SET scanned_at_ns=? WHERE path=?",
+                ((stamp, directory) for directory, stamp in pending_scan_times.items()),
+            )
     if progress_file:
         write_progress(progress_file, result["processed"], root,
-                       "concluido", result["processed"])
+                       "concluido", result["processed"], progress_stage_count)
     result.update({"checked_directories": checked_dirs,
                    "unchanged_directories": unchanged_dirs,
                    "updated_signatures": len(pending_signatures)})

@@ -4,6 +4,8 @@ Navegador e reprodutor multimídia no terminal, com seleção persistente, filas
 
 **Canal atual:** a branch `main` contém a versão beta para teste **5.3.0 rev.17**. A release `v5.3.0` é publicada como pré-lançamento para instalar e testar o pacote Debian desta revisão. Para obter a beta em `~/.local/bin`, use `install-eazy-pronto.sh`.
 
+**Cópia local em teste:** este diretório contém a revisão **5.3.0 rev.22** e ainda não foi publicada. O instalador e os assets públicos continuam na rev.17 até autorização para atualizar a distribuição.
+
 ## Executar sem instalação
 
 Para testar uma cópia descompactada, execute `./run-beta.sh` (ou `./eazy`) com `eazy-index.py` ao lado do programa. Isso não instala nada.

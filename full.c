@@ -15,7 +15,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define FULL_VERSION "full (eazy 5.3.0 rev.17)"
+#define FULL_VERSION "full (eazy 5.3.0 rev.22)"
 #define MAX_WATCH_ID 1048576
 #define EVENT_BUF_LEN (64 * 1024)
 #define DEFAULT_QUEUE "/dev/shm/fila_eventos"

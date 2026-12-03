@@ -1,7 +1,7 @@
 PREFIX ?= /usr/local
 BINDIR ?= $(PREFIX)/bin
 VERSION = 5.3.0
-REVISION = 17
+REVISION = 22
 BIN_DIR = bin
 BIN_TARGET = $(BIN_DIR)/eazy-linux-x86_64
 DIST_FILES = eazy eazy-win.py eazy-index.py eazy-convert-m3u.py eazy-live-watch.py full.c eazy-yt-stream eazy-tor eazy-ai.py eazy-notes-editor eazy.desktop eazy.1 README.md README_BETA_5.3.0.md RELEASE_5.3.0.md CHANGELOG.md EAZY_EXPLICADO.md GUIA_RAPIDO.md VERSION Makefile run-beta.sh install-eazy-pronto.sh install-from-web.sh install.sh uninstall.sh migrate_eazy_lists.py PKGBUILD packaging/build-deb.sh packaging/eazy/build-deb.sh packaging/eazy/debian/control packaging/eazy/debian/changelog packaging/eazy/debian/copyright docs/eazy-help-5.3.0.txt docs/eazy-help-5.3.0.html tests

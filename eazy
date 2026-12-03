@@ -73,7 +73,7 @@ case "${1:-}" in
 esac
 
 EAZY_VERSION="5.3.0"
-EAZY_REVISION="17"
+EAZY_REVISION="22"
 EAZY_CODENAME="sqlite-live-watch"
 EAZY_NAME="eazy"
 EAZY_AUTHOR="John B Kersting"
@@ -947,7 +947,7 @@ configurar_hotkeys() {
     while true; do
         local escolha
         escolha=$(whiptail --title "Hotkeys — configuração completa" \
-            --menu "Ação → tecla (fzf: ctrl-j, f8, alt-s)\nSeleção inteira fixa: Ctrl+Espaço / F6\nEmergência: eazy --restore-keys" 22 78 14 \
+            --menu "Ação → tecla (fzf: ctrl-j, f8, alt-s)\nSeleção inteira fixa: Ctrl+Espaço\nEmergência: eazy --restore-keys" 22 78 14 \
             "search"     "Busca              [$KEY_SEARCH]" \
             "dupes"      "Duplicados         [$KEY_DUPES]" \
             "queues"     "Filas              [$KEY_QUEUES]" \
@@ -1019,7 +1019,7 @@ configurar_hotkeys() {
                 esac
                 local novo
                 novo=$(whiptail --title "Hotkey: $label" \
-                    --inputbox "Tecla fzf (ex.: ctrl-j, f8, alt-s)\nAtual: $cur\n\nSeleção inteira fixa: Ctrl+Espaço e F6" 13 55 "$cur" \
+                    --inputbox "Tecla fzf (ex.: ctrl-j, f8, alt-s)\nAtual: $cur\n\nSeleção inteira fixa: Ctrl+Espaço" 13 55 "$cur" \
                     3>&1 1>&2 2>&3) || continue
                 novo=$(echo "$novo" | tr '[:upper:]' '[:lower:]' | tr -d ' \t')
                 [ -z "$novo" ] && continue
@@ -1223,16 +1223,88 @@ PYFILTER
     mv -f -- "$tmp" "$arquivo"
 }
 
+eazy_progress_percent() {
+    local done="${1:-0}" total="${2:-0}"
+    done=$(printf '%s' "$done" | tr -cd '0-9'); done=${done:-0}
+    total=$(printf '%s' "$total" | tr -cd '0-9'); total=${total:-0}
+    if [ "$total" -le 0 ]; then
+        printf '100\n'
+    else
+        printf '%s\n' "$((done * 100 / total))"
+    fi
+}
+
+eazy_progress_overall_percent() {
+    local stage="${1:-1}" stages="${2:-1}" stage_percent="${3:--1}" result
+    stage=$(printf '%s' "$stage" | tr -cd '0-9'); stage=${stage:-1}
+    stages=$(printf '%s' "$stages" | tr -cd '0-9'); stages=${stages:-1}
+    stage_percent=$(printf '%s' "$stage_percent" | tr -cd '0-9-'); stage_percent=${stage_percent:--1}
+    [ "$stages" -gt 0 ] || stages=1
+    [ "$stage" -ge 1 ] || stage=1
+    [ "$stage" -le "$stages" ] || stage="$stages"
+    result=$(((stage - 1) * 100 / stages))
+    if [ "$stage_percent" -ge 0 ]; then
+        [ "$stage_percent" -gt 100 ] && stage_percent=100
+        result=$((( (stage - 1) * 100 + stage_percent ) / stages))
+    fi
+    [ "$result" -gt 100 ] && result=100
+    printf '%s\n' "$result"
+}
+
+eazy_progress_gauge() {
+    local percent="${1:--1}" frame="${2:-0}" width="${3:-32}" filled i bar=""
+    percent=$(printf '%s' "$percent" | tr -cd '0-9-'); percent=${percent:--1}
+    frame=$(printf '%s' "$frame" | tr -cd '0-9'); frame=${frame:-0}
+    width=$(printf '%s' "$width" | tr -cd '0-9'); width=${width:-32}
+    [ "$width" -ge 8 ] || width=8
+    if [ "$percent" -lt 0 ]; then
+        filled=$((frame % width))
+        for ((i=0; i<width; i++)); do
+            if [ "$i" -eq "$filled" ]; then bar+='#'; else bar+='-'; fi
+        done
+        printf '[%s] --' "$bar"
+        return 0
+    fi
+    [ "$percent" -gt 100 ] && percent=100
+    percent=$((percent / 5 * 5))
+    filled=$((percent * width / 100))
+    for ((i=0; i<width; i++)); do
+        if [ "$i" -lt "$filled" ]; then bar+='#'; else bar+='-'; fi
+    done
+    printf '[%s] %3d%%' "$bar" "$percent"
+}
+
+eazy_progress_activity_gauge() {
+    local frame="${1:-0}" width="${2:-32}" segment="${3:-6}" travel offset position i bar=""
+    frame=$(printf '%s' "$frame" | tr -cd '0-9'); frame=${frame:-0}
+    width=$(printf '%s' "$width" | tr -cd '0-9'); width=${width:-32}
+    segment=$(printf '%s' "$segment" | tr -cd '0-9'); segment=${segment:-6}
+    [ "$width" -ge 8 ] || width=8
+    [ "$segment" -ge 1 ] || segment=1
+    [ "$segment" -le "$width" ] || segment="$width"
+    travel=$((width - segment))
+    if [ "$travel" -eq 0 ]; then position=0
+    else
+        offset=$((frame % (travel * 2)))
+        if [ "$offset" -gt "$travel" ]; then position=$((travel * 2 - offset)); else position="$offset"; fi
+    fi
+    for ((i=0; i<width; i++)); do
+        if [ "$i" -ge "$position" ] && [ "$i" -lt "$((position + segment))" ]; then bar+='#'; else bar+='-'; fi
+    done
+    printf '[%s]' "$bar"
+}
+
 eazy_index_progress_write() {
-    local file="$1" phase="$2" processed="$3" total="$4" path="$5"
+    local file="$1" phase="$2" processed="$3" total="$4" path="$5" stage_count="${6:-0}"
     local tmp="${file}.$$.tmp"
     path="${path//$'\t'/ }"; path="${path//$'\n'/ }"; path="${path//$'\r'/ }"
-    printf '%s\t%s\t%s\t%s\n' "$phase" "$processed" "$total" "$path" > "$tmp" && mv -f -- "$tmp" "$file"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$phase" "$processed" "$total" "$path" "$stage_count" > "$tmp" && mv -f -- "$tmp" "$file"
 }
 
 eazy_index_progress_screen() {
     local fase="${1:-preparando}" feitos="${2:-0}" total="${3:-0}" atual="${4:-}" raiz="${5:-}"
-    local elapsed="${6:-0}" frame="${7:-0}" cols path_max bar_width percent filled bar status stage clock spin md5_status progress_label
+    local elapsed="${6:-0}" frame="${7:-0}" stage_count="${8:-0}" cols path_max bar_width percent filled bar status stage clock spin md5_status progress_label
+    local stage_number=1 stage_percent=-1 overall_percent activity_gauge stage_gauge overall_gauge task_count
     local c_cyan=$'\033[1;36m' c_yellow=$'\033[1;33m' c_green=$'\033[1;32m' c_white=$'\033[1;37m' c_dim=$'\033[0;90m' c_reset=$'\033[0m'
     cols=$( { tput cols 2>/dev/null || echo 80; } | tr -cd '0-9' ); cols=${cols:-80}
     [ "$cols" -lt 64 ] && cols=64
@@ -1244,6 +1316,8 @@ eazy_index_progress_screen() {
     if [ "${#raiz}" -gt "$path_max" ]; then raiz="…${raiz: -$((path_max - 1))}"; fi
     feitos=$(printf '%s' "$feitos" | tr -cd '0-9'); feitos=${feitos:-0}
     total=$(printf '%s' "$total" | tr -cd '0-9'); total=${total:-0}
+    stage_count=$(printf '%s' "$stage_count" | tr -cd '0-9'); stage_count=${stage_count:-0}
+    if [ "$stage_count" -gt 0 ]; then task_count="$stage_count"; else task_count="?"; fi
     elapsed=$(printf '%s' "$elapsed" | tr -cd '0-9'); elapsed=${elapsed:-0}
     printf -v clock '%02d:%02d' "$((elapsed / 60))" "$((elapsed % 60))"
     percent=0
@@ -1262,7 +1336,6 @@ eazy_index_progress_screen() {
             md5_status="gravando"
             progress_label="Diretório atualizado:"
             [ "$total" -gt 0 ] && percent=$((feitos * 100 / total))
-            [ "$percent" -gt 99 ] && percent=99
             status="Diretórios registrados: $feitos de $total (${percent}%)"
             filled=$((percent * bar_width / 100))
             bar="$(printf '%*s' "$filled" '' | tr ' ' '#')$(printf '%*s' "$((bar_width - filled))" '' | tr ' ' '-')"
@@ -1281,7 +1354,6 @@ eazy_index_progress_screen() {
             md5_status="aguardando gravação"
             progress_label="Item em indexação:"
             [ "$total" -gt 0 ] && percent=$((feitos * 100 / total))
-            [ "$percent" -gt 99 ] && percent=99
             status="Processados: $feitos de $total itens (${percent}%)"
             filled=$((percent * bar_width / 100))
             bar="$(printf '%*s' "$filled" '' | tr ' ' '#')$(printf '%*s' "$((bar_width - filled))" '' | tr ' ' '-')"
@@ -1294,6 +1366,14 @@ eazy_index_progress_screen() {
             spin='|/-\\'; spin="${spin:$((frame % 4)):1}"
             bar=$(printf '%*s' "$bar_width" '' | tr ' ' '-')
             filled=$((frame % bar_width)); bar="${bar:0:filled}#${bar:filled+1}"
+            ;;
+        limpeza_concluida)
+            stage="Conferindo registros antigos no SQLite"
+            md5_status="conferência concluída"
+            progress_label="Ponto concluído:"
+            percent=100
+            status="Conferência dos registros antigos concluída"
+            bar=$(printf '%*s' "$bar_width" '' | tr ' ' '#')
             ;;
         concluido)
             stage="Atualização concluída"
@@ -1319,16 +1399,35 @@ eazy_index_progress_screen() {
             bar=$(printf '%*s' "$bar_width" '' | tr ' ' '-')
             filled=$((frame % bar_width)); bar="${bar:0:filled}#${bar:filled+1}"
             ;;
+        esac
+    case "$fase" in
+        verificando|enumerando|preparando) stage_number=1; stage_percent=-1 ;;
+        indexando) stage_number=2; stage_percent="$percent" ;;
+        limpando) stage_number=3; stage_percent=-1 ;;
+        limpeza_concluida) stage_number=3; stage_percent=100 ;;
+        assinando) stage_number=4; stage_percent="$percent" ;;
+        concluido) stage_number="$stage_count"; stage_percent=100 ;;
+        *) stage_number=1; stage_percent=-1 ;;
     esac
+    if [ "$stage_count" -gt 0 ]; then
+        overall_percent=$(eazy_progress_overall_percent "$stage_number" "$stage_count" "$stage_percent")
+    else
+        overall_percent=-1
+    fi
+    activity_gauge=$(eazy_progress_activity_gauge "$frame" "$bar_width")
+    stage_gauge=$(eazy_progress_gauge "$stage_percent" "$frame" "$bar_width")
+    overall_gauge=$(eazy_progress_gauge "$overall_percent" "$frame" "$bar_width")
     {
-        [ "${EAZY_INDEX_PROGRESS_DRAWN:-0}" = 1 ] && printf '\033[7A'
+        [ "${EAZY_INDEX_PROGRESS_DRAWN:-0}" = 1 ] && printf '\033[9A'
         printf '\r\033[2K%s╭─ EAZY · ATUALIZAÇÃO DO SQLITE ─────────────────────────%s\r\n' "$c_cyan" "$c_reset"
-        printf '\r\033[2K  %sEtapa:%s %s\r\n' "$c_yellow" "$c_reset" "$stage"
+        printf '\r\033[2K  %sEtapa:%s %s/%s · %s\r\n' "$c_yellow" "$c_reset" "$stage_number" "$task_count" "$stage"
         printf '\r\033[2K  %sPonto inicial:%s %s\r\n' "$c_dim" "$c_reset" "$raiz"
         printf '\r\033[2K  %sAtividade:%s %s\r\n' "$c_green" "$c_reset" "$status"
         printf '\r\033[2K  %s%s%s %s%s%s\r\n' "$c_dim" "$progress_label" "$c_reset" "$c_white" "$atual" "$c_reset"
         printf '\r\033[2K  %sTempo:%s %s · %sMD5/pasta:%s %s · Config: fora\r\n' "$c_dim" "$c_reset" "$clock" "$c_dim" "$c_reset" "$md5_status"
-        printf '\r\033[2K  [%s] %s\r\n' "$bar" "$([[ "$fase" == "enumerando" || "$fase" == "verificando" || "$fase" == "preparando" || "$fase" == "limpando" ]] && printf '%s' "$spin" || printf '%s%%' "$percent")"
+        printf '\r\033[2K  %sPulso:%s %s\r\n' "$c_cyan" "$c_reset" "$activity_gauge"
+        printf '\r\033[2K  %sProgresso da etapa:%s %s\r\n' "$c_yellow" "$c_reset" "$stage_gauge"
+        printf '\r\033[2K  %sProgresso geral:%s %s\r\n' "$c_green" "$c_reset" "$overall_gauge"
     } > /dev/tty 2>/dev/null || true
     EAZY_INDEX_PROGRESS_DRAWN=1
 }
@@ -1337,8 +1436,8 @@ eazy_index_progress_clear() {
     local i
     {
         if [ "${EAZY_INDEX_PROGRESS_DRAWN:-0}" = 1 ]; then
-            printf '\033[7A'
-            for i in 1 2 3 4 5 6 7; do printf '\r\033[2K\r\n'; done
+            printf '\033[8A'
+            for i in 1 2 3 4 5 6 7 8 9; do printf '\r\033[2K\r\n'; done
         fi
     } > /dev/tty 2>/dev/null || true
     EAZY_INDEX_PROGRESS_DRAWN=0
@@ -1381,7 +1480,7 @@ eazy_live_watch_resume_registered() {
 }
 
 eazy_atualizar_banco_dados() {
-    local raiz log total progresso pid feitos atual rc estado fase config_real inicio_update frame elapsed resume_file
+    local raiz log total progresso pid feitos atual rc estado fase config_real inicio_update frame elapsed resume_file stage_count=0
     local pasta_atual
     pasta_atual=$(pwd -P 2>/dev/null || pwd)
     raiz=$(whiptail --title "Banco de dados do eazy" --inputbox \
@@ -1424,39 +1523,41 @@ eazy_atualizar_banco_dados() {
         "$PYTHON_CMD" "$EAZY_INDEXER" --db "$EAZY_INDEX_DB" --scan-tree "$raiz" \
             --exclude-path "$config_real" --progress-file "$progresso" >/dev/null 2>>"$log"
         rc=$?
-        [ "$rc" -eq 0 ] || eazy_index_progress_write "$progresso" "erro" 0 0 "Indexador incremental falhou (código $rc)"
+        [ "$rc" -eq 0 ] || eazy_index_progress_write "$progresso" "erro" 0 0 "Indexador incremental falhou (código $rc)" "$stage_count"
         exit "$rc"
     ) &
     pid=$!
     inicio_update=$SECONDS
     frame=0
-    eazy_index_progress_screen "preparando" 0 0 "$raiz" "$raiz" 0 "$frame"
+    eazy_index_progress_screen "preparando" 0 0 "$raiz" "$raiz" 0 "$frame" "$stage_count"
     while kill -0 "$pid" 2>/dev/null; do
         estado=$(cat "$progresso" 2>/dev/null || true)
         if [ -n "$estado" ]; then
-            IFS=$'\t' read -r fase feitos total atual <<< "$estado"
+            IFS=$'\t' read -r fase feitos total atual stage_count <<< "$estado"
         else
-            fase="preparando"; feitos=0; total=0; atual="$raiz"
+            fase="preparando"; feitos=0; total=0; atual="$raiz"; stage_count=0
         fi
         feitos=$(printf '%s' "$feitos" | tr -cd '0-9'); feitos=${feitos:-0}
         total=$(printf '%s' "$total" | tr -cd '0-9'); total=${total:-0}
+        stage_count=$(printf '%s' "${stage_count:-0}" | tr -cd '0-9'); stage_count=${stage_count:-0}
         [ -n "$atual" ] || atual="$raiz"
         elapsed=$((SECONDS - inicio_update)); frame=$((frame + 1))
-        eazy_index_progress_screen "$fase" "$feitos" "$total" "$atual" "$raiz" "$elapsed" "$frame"
+        eazy_index_progress_screen "$fase" "$feitos" "$total" "$atual" "$raiz" "$elapsed" "$frame" "$stage_count"
         [[ "$fase" == "concluido" || "$fase" == "erro" ]] && break
         sleep 1
     done
     if wait "$pid"; then rc=0; else rc=$?; fi
     estado=$(cat "$progresso" 2>/dev/null || true)
-    IFS=$'\t' read -r fase feitos total atual <<< "$estado"
+    IFS=$'\t' read -r fase feitos total atual stage_count <<< "$estado"
     feitos=$(printf '%s' "${feitos:-0}" | tr -cd '0-9'); feitos=${feitos:-0}
     total=$(printf '%s' "${total:-0}" | tr -cd '0-9'); total=${total:-0}
+    stage_count=$(printf '%s' "${stage_count:-0}" | tr -cd '0-9'); stage_count=${stage_count:-0}
     elapsed=$((SECONDS - inicio_update))
     if [ "$rc" -eq 0 ]; then
-        eazy_index_progress_screen "concluido" "$feitos" "$total" "$raiz" "$raiz" "$elapsed" "$frame"
+        eazy_index_progress_screen "concluido" "$feitos" "$total" "$raiz" "$raiz" "$elapsed" "$frame" "$stage_count"
         sleep 1
     else
-        eazy_index_progress_screen "erro" "$feitos" "$total" "Consulte o log: $log" "$raiz" "$elapsed" "$frame"
+        eazy_index_progress_screen "erro" "$feitos" "$total" "Consulte o log: $log" "$raiz" "$elapsed" "$frame" "$stage_count"
         sleep 1
     fi
     eazy_index_progress_clear
@@ -2265,7 +2366,7 @@ Opções:
 
 Atalhos principais (dentro do eazy):
   Enter              Abrir/tocar; em .deb mostra dados e instala com confirmação
-  Ctrl+Espaço / F6   Seleção inteira (Alt+Enter se o terminal permitir)
+  Ctrl+Espaço        Seleção inteira (Alt+Enter se o terminal permitir)
   Tab · Espaço       Marcar itens (seleção persistente entre pastas)
   Ctrl-A             Selecionar todos os visíveis
   Ctrl-X             Limpar seleção do diretório atual
@@ -2338,7 +2439,7 @@ Uso: eazy [pasta|arquivo] · eazy -m
 
 NAVEGAÇÃO E SELEÇÃO
   Enter          Só o item sob o cursor
-  Ctrl+Espaço/F6 Seleção inteira
+  Ctrl+Espaço    Seleção inteira (Alt+Enter se o terminal permitir)
   Tab · Espaço   Marcar (pasta: soma recursiva no indicador Dir do cabeçalho)
   Ctrl-A/X/R     Todos / limpar / inverter
   F12            Reaplica persistência no multi-select
@@ -2465,8 +2566,9 @@ eazy_help_secao() {
 NAVEGAÇÃO, FILTROS E BUSCA
 ──────────────────────────
   Enter              Tocar item sob o cursor / entrar em pasta / abrir playlist
+  Enter > Mostrar caminho  Exibe os formatos Unix/Linux e Windows (ex.: C:\...)
   ← / →              Abrir árvore de diretórios (Esc cancela, Enter confirma pasta)
-  Ctrl+Espaço / F6   Seleção inteira (Alt+Enter se o terminal permitir)
+  Ctrl+Espaço        Seleção inteira (Alt+Enter se o terminal permitir)
   Tab / Espaço       Marcar item; em pasta, soma recursiva aparece no indicador Dir
   Ctrl-A             Selecionar todos (fora de Duplicados)
   Ctrl-R             Inverter a seleção
@@ -2489,7 +2591,8 @@ NAVEGAÇÃO, FILTROS E BUSCA
   HD livre/total     Espaço livre / capacidade do filesystem da pasta atual
                      Ex.: /mnt/c/... consulta o mount de /mnt/c; /home usa o de /home
   F3                 Alternar visualização tela cheia/janela
-  F4/F5/F6/F7        Filtrar áudio/vídeo/imagens/compactados
+  F4/F5/F6/F7        Filtrar áudio/vídeo/imagens/compactados também na busca e nas listas
+  Listas / Histórico Moldura dupla dourada; navegação normal mantém moldura azul arredondada
   F8                 Alternar entre filtro atual e TODOS
   Page Up/Down       Rolar a página
   Alt+0              Tela do terminal (log real por trás do fzf) + pausa
@@ -2510,6 +2613,7 @@ DUPLICADOS E PROGRESSO
   ● vermelho         Amostra fixa criada pelo F12
   ✓ amarelo          Seleção ativa (Enter, Del, copiar, mover)
   Progresso          Inventário, hashes e consolidação
+  Indicadores        Pulso de atividade, progresso da etapa e progresso geral
 S
         ;;
         fila) cat <<'S'
@@ -2839,7 +2943,7 @@ footer a { color: var(--accent); }
     <div class="grid-keys">
       <div class="k">Enter</div><div class="v">Tocar item / entrar em pasta / abrir playlist</div>
       <div class="k">← / →</div><div class="v">Abrir árvore de diretórios (Esc cancela, Enter confirma pasta)</div>
-      <div class="k">Ctrl+Espaço / F6</div><div class="v">Seleção inteira <em>(Alt+Enter se o terminal permitir)</em></div>
+      <div class="k">Ctrl+Espaço</div><div class="v">Seleção inteira <em>(Alt+Enter se o terminal permitir)</em></div>
       <div class="k">Tab / Espaço</div><div class="v">Marcar item; em pasta, mostra no indicador Dir a soma dos bytes dos arquivos na árvore</div>
       <div class="k">HD livre/total</div><div class="v">Espaço disponível / capacidade do filesystem que contém a pasta atual; usa o caminho atual também nos redraws</div>
       <div class="k">Ctrl-A / Ctrl-R / Ctrl-X</div><div class="v">Todos / inverter / limpar seleção</div>
@@ -2850,7 +2954,8 @@ footer a { color: var(--accent); }
       <div class="k">Ctrl-F</div><div class="v">Busca recursiva por extensão, tamanho e texto</div>
       <div class="k">Esc</div><div class="v">Sair da busca e voltar à pasta normal</div>
       <div class="k">F1 · F2 · F3</div><div class="v">Ordenar tamanho/nome e alternar visualização</div>
-      <div class="k">F4–F7 · F8</div><div class="v">Filtros áudio/vídeo/imagens/zip · alternar TODOS</div>
+      <div class="k">F4–F7 · F8</div><div class="v">Filtros áudio/vídeo/imagens/zip também na busca e nas listas · alternar TODOS</div>
+      <div class="k">Moldura contextual</div><div class="v">Listas, Histórico e playlists usam borda dupla dourada; a navegação normal mantém a borda arredondada azul</div>
       <div class="k">Alt+0</div><div class="v">Log real do terminal (por trás do fzf) + pausa</div>
       <div class="k">Alt+Q</div><div class="v">Pausar com read sem limpar a tela; Enter retorna</div>
     </div>
@@ -4879,7 +4984,7 @@ if [ "$1" = "--install" ]; then
     # Man page embutida (não depende de eazy.1 ao lado do script)
     MAN_TMP=$(mktemp "${EAZY_TMP_DIR:-${CONFIG_DIR:-$HOME/.config/eazy}/tmp}/eazy-man.XXXXXX")
     cat > "$MAN_TMP" <<'EAZY_MAN_EOF'
-.TH EAZY 1 "2026-12-01" "eazy 5.3.0 rev.17" "User Commands"
+.TH EAZY 1 "2026-12-01" "eazy 5.3.0 rev.22" "User Commands"
 .SH NAME
 eazy \- navegador de arquivos, reprodutor multimídia, downloads e streaming no terminal
 .SH SYNOPSIS
@@ -5174,7 +5279,7 @@ elif [ "$1" = "--restore-keys" ]; then
         eazy_keys_set_defaults
         eazy_keys_save
         echo "Atalhos restaurados em: ${KEYS_FILE:-$HOME/.config/eazy/keys}"
-        echo "  F9=config | Ctrl+Espaço/F6=seleção inteira"
+        echo "  F9=config | Ctrl+Espaço=seleção inteira"
     else
         rm -f "${KEYS_FILE:-$HOME/.config/eazy/keys}" 2>/dev/null || true
         echo "Arquivo de teclas removido (padrões na próxima abertura)."
@@ -8528,7 +8633,7 @@ Ctrl+A  Selecionar visíveis
 Ctrl+X  Limpar seleção local
 Ctrl+R  Inverter seleção
 Ctrl+Q  Sair
-Ctrl+Espaço / F6  Seleção inteira"
+Ctrl+Espaço  Seleção inteira"
             ;;
         alt|ALT)
             msg="Atalhos com ALT
@@ -8718,6 +8823,13 @@ eazy_filtro_label() {
         todos) echo "todos" ;;
         ambos) echo "mídia" ;;
         *) echo "${1:-}" ;;
+    esac
+}
+
+eazy_fzf_frame_style() {
+    case "${MODO_PLAYLIST:-0}" in
+        1) printf 'double\t#e5c07b\n' ;;
+        *) printf 'rounded\t#5eacd3\n' ;;
     esac
 }
 
@@ -10888,7 +11000,14 @@ eazy_dup_progresso() {
     local fase="${1:-Analisando duplicados}" local_atual="${2:-$(pwd -P 2>/dev/null || pwd)}"
     local varridos="${3:-0}" candidatos_tamanho="${4:-0}" candidatos_tipo="${5:-0}"
     local hashes="${6:-0}" total_hashes="${7:-0}" confirmados="${8:-aguardando análise}"
+    local stage_percent="${9:--1}" stage_number="${10:-1}" stage_count="${11:-6}" frame="${12:-0}"
     local scope="${EAZY_DUP_SCOPE:-não informado}" cols max_path c_cyan c_yellow c_green c_white c_dim c_reset
+    local overall_percent activity_gauge stage_gauge overall_gauge
+    stage_number=$(printf '%s' "$stage_number" | tr -cd '0-9'); stage_number=${stage_number:-1}
+    stage_count=$(printf '%s' "$stage_count" | tr -cd '0-9'); stage_count=${stage_count:-6}
+    [ "$stage_count" -gt 0 ] || stage_count=1
+    [ "$stage_number" -ge 1 ] || stage_number=1
+    [ "$stage_number" -le "$stage_count" ] || stage_number="$stage_count"
     cols=$( { tput cols 2>/dev/null || echo 80; } | tr -cd '0-9' ); cols=${cols:-80}
     [ "$cols" -lt 50 ] && cols=50
     max_path=$((cols - 12))
@@ -10900,12 +11019,33 @@ eazy_dup_progresso() {
     if [ "${#scope}" -gt "$max_path" ]; then
         scope="…${scope: -$((max_path - 1))}"
     fi
+    if [ "${EAZY_DUP_PROGRESS_ASYNC:-0}" = 1 ] && [ "${EAZY_DUP_PROGRESS_TICKER:-0}" != 1 ]; then
+        local state_file="${EAZY_DUP_PROGRESS_STATE_FILE:-}" state_tmp state_fase="$fase" state_path="$local_atual" state_confirmados="$confirmados"
+        if [ -n "$state_file" ]; then
+            state_fase="${state_fase//$'\t'/ }"; state_fase="${state_fase//$'\n'/ }"; state_fase="${state_fase//$'\r'/ }"
+            state_path="${state_path//$'\t'/ }"; state_path="${state_path//$'\n'/ }"; state_path="${state_path//$'\r'/ }"
+            state_confirmados="${state_confirmados//$'\t'/ }"; state_confirmados="${state_confirmados//$'\n'/ }"; state_confirmados="${state_confirmados//$'\r'/ }"
+            state_tmp="${state_file}.$$.tmp"
+            printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+                "$state_fase" "$state_path" "$varridos" "$candidatos_tamanho" "$candidatos_tipo" \
+                "$hashes" "$total_hashes" "$state_confirmados" "$stage_percent" "$stage_number" "$stage_count" > "$state_tmp" && \
+                mv -f -- "$state_tmp" "$state_file"
+        fi
+        return 0
+    fi
     c_cyan=$'\033[1;36m'; c_yellow=$'\033[1;33m'; c_green=$'\033[1;32m'
     c_white=$'\033[1;37m'; c_dim=$'\033[0;90m'; c_reset=$'\033[0m'
+    overall_percent=$(eazy_progress_overall_percent "$stage_number" "$stage_count" "$stage_percent")
+    activity_gauge=$(eazy_progress_activity_gauge "$frame" 32)
+    stage_gauge=$(eazy_progress_gauge "$stage_percent" "$frame" 32)
+    overall_gauge=$(eazy_progress_gauge "$overall_percent" "$frame" 32)
     {
         printf '\033[s'
         printf '\r\033[2K%s╭─ EAZY · DUPLICADOS ─────────────────────────%s\r\n' "$c_cyan" "$c_reset"
-        printf '\r\033[2K  %sEtapa:%s %s\r\n' "$c_yellow" "$c_reset" "$fase"
+        printf '\r\033[2K  %sEtapa:%s %s/%s · %s\r\n' "$c_yellow" "$c_reset" "$stage_number" "$stage_count" "$fase"
+        printf '\r\033[2K  %sPulso:%s %s\r\n' "$c_cyan" "$c_reset" "$activity_gauge"
+        printf '\r\033[2K  %sProgresso da etapa:%s %s\r\n' "$c_yellow" "$c_reset" "$stage_gauge"
+        printf '\r\033[2K  %sProgresso geral:%s %s\r\n' "$c_green" "$c_reset" "$overall_gauge"
         printf '\r\033[2K  %sTipos escolhidos:%s %s\r\n' "$c_dim" "$c_reset" "$scope"
         printf '\r\033[2K  %sLocal:%s %s%s%s\r\n' "$c_dim" "$c_reset" "$c_white" "$local_atual" "$c_reset"
         printf '\r\033[2K  %sArquivos encontrados:%s %s\r\n' "$c_green" "$c_reset" "$varridos"
@@ -10921,7 +11061,7 @@ eazy_dup_progresso_limpar() {
     local i
     {
         printf '\033[s'
-        for i in 1 2 3 4 5 6 7; do printf '\r\033[2K\r\n'; done
+        for i in 1 2 3 4 5 6 7 8 9 10; do printf '\r\033[2K\r\n'; done
         printf '\033[u'
     } > /dev/tty 2>/dev/null || true
 }
@@ -10934,7 +11074,8 @@ encontrar_duplicados() {
     local tmp_hashes="${EAZY_TMP_DIR}/dup_hashes_$$" tmp_hashdup="${EAZY_TMP_DIR}/dup_hashdup_$$"
     local tmp_typed="${EAZY_TMP_DIR}/dup_typed_$$" tmp_hash_candidates="${EAZY_TMP_DIR}/dup_hash_candidates_$$"
     local -a ext_arr find_dup dup_roots
-    local dup_root_label
+    local dup_root_label dup_progress_pid progress_dir="${EAZY_TMP_DIR:-$CONFIG_DIR/tmp}"
+    local EAZY_DUP_PROGRESS_ASYNC=1 EAZY_DUP_PROGRESS_TICKER=0 EAZY_DUP_PROGRESS_STATE_FILE
     EAZY_DUP_SCOPE="$extensoes"
     construir_iname_array ext_arr "$extensoes"
     mapfile -d '' -t dup_roots < <(eazy_selection_scope_roots0)
@@ -10950,14 +11091,33 @@ encontrar_duplicados() {
     find_dup=("${dup_roots[@]}" "-path" "$config_real" "-prune" "-o" "-type" "f" "(" "${ext_arr[@]}" ")")
     dup_root_label="${dup_roots[0]}"
     [ "${#dup_roots[@]}" -gt 1 ] && dup_root_label="${#dup_roots[@]} pastas selecionadas"
+    EAZY_DUP_PROGRESS_STATE_FILE="${progress_dir}/dup_progress_$$"
+    : > "$EAZY_DUP_PROGRESS_STATE_FILE"
+    export EAZY_DUP_PROGRESS_ASYNC EAZY_DUP_PROGRESS_TICKER EAZY_DUP_PROGRESS_STATE_FILE
+    (
+        EAZY_DUP_PROGRESS_TICKER=1
+        export EAZY_DUP_PROGRESS_TICKER
+        frame=0
+        while [ -e "$EAZY_DUP_PROGRESS_STATE_FILE" ]; do
+            fase="" local_atual="" varridos="" candidatos_tamanho="" candidatos_tipo=""
+            hashes="" total_hashes="" confirmados="" stage_percent="" stage_number="" stage_count=""
+            if IFS=$'\t' read -r fase local_atual varridos candidatos_tamanho candidatos_tipo hashes total_hashes confirmados stage_percent stage_number stage_count < "$EAZY_DUP_PROGRESS_STATE_FILE" && [ -n "$stage_number" ]; then
+                eazy_dup_progresso "$fase" "$local_atual" "$varridos" "$candidatos_tamanho" "$candidatos_tipo" \
+                    "$hashes" "$total_hashes" "$confirmados" "$stage_percent" "$stage_number" "$stage_count" "$frame"
+                frame=$((frame + 1))
+            fi
+            sleep 0.2
+        done
+    ) &
+    dup_progress_pid=$!
     : > "$saida" "$tmp_all"
-    eazy_dup_progresso "Varrendo arquivos" "$dup_root_label" 0 0 0 0 0 "aguardando análise"
+    eazy_dup_progresso "Varrendo arquivos" "$dup_root_label" 0 0 0 0 0 "aguardando análise" -1 1 6 0
     find "${find_dup[@]}" -printf "%s\t%p\n" 2>/dev/null | tee "$tmp_all" | {
         _varridos=0
         while IFS=$'\t' read -r _size _caminho; do
             _varridos=$((_varridos + 1))
             if [ "$_varridos" -eq 1 ] || [ $((_varridos % 25)) -eq 0 ]; then
-                eazy_dup_progresso "Varrendo arquivos" "$_caminho" "$_varridos" 0 0 0 0 "aguardando análise"
+                eazy_dup_progresso "Varrendo arquivos" "$_caminho" "$_varridos" 0 0 0 0 "aguardando análise" -1 1 6 "$_varridos"
             fi
         done
     }
@@ -10965,9 +11125,12 @@ encontrar_duplicados() {
     local tipos_processados=0 tipo h
     total=$(wc -l < "$tmp_all" 2>/dev/null || echo 0)
     total=$(printf '%s' "$total" | tr -cd '0-9'); total=${total:-0}
-    eazy_dup_progresso "Separando arquivos por tamanho" "$dup_root_label" "$total" 0 0 0 0 "aguardando classificação por tipo"
+    eazy_dup_progresso "Varrendo arquivos" "$dup_root_label" "$total" 0 0 0 0 "varredura concluída" 100 1 6 "$total"
+    eazy_dup_progresso "Separando arquivos por tamanho" "$dup_root_label" "$total" 0 0 0 0 "aguardando classificação por tipo" -1 2 6 0
     awk -F'\t' '{print $1}' "$tmp_all" | sort -n | uniq -d > "$tmp_sizes"
     candidatos_tamanho=$(awk -F'\t' 'FILENAME == ARGV[1] {repete[$1]=1; next} $1 in repete {n++} END {print n+0}' "$tmp_sizes" "$tmp_all")
+    eazy_dup_progresso "Separando arquivos por tamanho" "$dup_root_label" "$total" "$candidatos_tamanho" 0 0 0 "classificação por tamanho concluída" 100 2 6 "$candidatos_tamanho"
+    eazy_dup_progresso "Classificando tipo dos candidatos" "$dup_root_label" "$total" "$candidatos_tamanho" 0 0 0 "checksum ainda não calculado" "$(eazy_progress_percent 0 "$candidatos_tamanho")" 3 6 0
     : > "$tmp_typed"
     if [ -s "$tmp_sizes" ]; then
         while IFS=$'\t' read -r tam caminho; do
@@ -10982,10 +11145,12 @@ encontrar_duplicados() {
             printf '%s\t%s\t%s\n' "$tam" "$tipo" "$caminho" >> "$tmp_typed"
             tipos_processados=$((tipos_processados + 1))
             if [ "$tipos_processados" -eq 1 ] || [ $((tipos_processados % 25)) -eq 0 ]; then
-                eazy_dup_progresso "Classificando tipo dos candidatos" "$caminho" "$total" "$candidatos_tamanho" 0 0 0 "checksum ainda não calculado"
+                eazy_dup_progresso "Classificando tipo dos candidatos" "$caminho" "$total" "$candidatos_tamanho" 0 0 0 "checksum ainda não calculado" "$(eazy_progress_percent "$tipos_processados" "$candidatos_tamanho")" 3 6 "$tipos_processados"
             fi
         done < <(awk -F'\t' 'FILENAME == ARGV[1] {repete[$1]=1; next} $1 in repete {print $1 "\t" $2}' "$tmp_sizes" "$tmp_all")
     fi
+    eazy_dup_progresso "Classificando tipo dos candidatos" "$dup_root_label" "$total" "$candidatos_tamanho" "$tipos_processados" 0 0 "classificação concluída" 100 3 6 "$tipos_processados"
+    eazy_dup_progresso "Separando por tipo e tamanho" "$dup_root_label" "$total" "$candidatos_tamanho" 0 0 0 "organizando candidatos" -1 4 6 0
     LC_ALL=C sort -t "$(printf '\t')" -k1,1n -k2,2 -o "$tmp_typed" "$tmp_typed"
     awk -F'\t' '
         function flush( i) {
@@ -11002,7 +11167,8 @@ encontrar_duplicados() {
     ' "$tmp_typed" > "$tmp_hash_candidates"
     candidatos_tipo=$(wc -l < "$tmp_hash_candidates" 2>/dev/null || echo 0)
     candidatos_tipo=$(printf '%s' "$candidatos_tipo" | tr -cd '0-9'); candidatos_tipo=${candidatos_tipo:-0}
-    eazy_dup_progresso "Separando por tipo e tamanho" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" 0 "$candidatos_tipo" "aguardando comparação de conteúdo"
+    eazy_dup_progresso "Separando por tipo e tamanho" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" 0 "$candidatos_tipo" "agrupamento concluído" 100 4 6 "$candidatos_tipo"
+    eazy_dup_progresso "Calculando checksum MD5" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" 0 "$candidatos_tipo" "preparando comparação de conteúdo" "$(eazy_progress_percent 0 "$candidatos_tipo")" 5 6 0
     : > "$tmp_hashes"
 
     if [ -s "$tmp_hash_candidates" ]; then
@@ -11013,12 +11179,13 @@ encontrar_duplicados() {
             printf '%s\t%s\t%s\t%s\n' "$h" "$tam" "$tipo" "$caminho" >> "$tmp_hashes"
             processados=$((processados + 1))
             if [ "$processados" -eq 1 ] || [ $((processados % 10)) -eq 0 ] || [ "$processados" -eq "$candidatos_tipo" ]; then
-                eazy_dup_progresso "Calculando checksum MD5" "$caminho" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "comparação em andamento"
+                eazy_dup_progresso "Calculando checksum MD5" "$caminho" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "comparação em andamento" "$(eazy_progress_percent "$processados" "$candidatos_tipo")" 5 6 "$processados"
             fi
         done < "$tmp_hash_candidates"
     fi
 
-    eazy_dup_progresso "Comparando checksums" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "apurando grupos repetidos"
+    eazy_dup_progresso "Calculando checksum MD5" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "cálculo de checksums concluído" 100 5 6 "$processados"
+    eazy_dup_progresso "Comparando checksums" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "apurando grupos repetidos" -1 6 6 0
     awk -F'\t' '{print $1 "\t" $2 "\t" $3}' "$tmp_hashes" | LC_ALL=C sort -t "$(printf '\t')" -k1,1 -k2,2n -k3,3 | uniq -d > "$tmp_hashdup"
     if [ -s "$tmp_hashdup" ]; then
         while IFS=$'\t' read -r hsh tam tipo; do
@@ -11030,9 +11197,12 @@ encontrar_duplicados() {
     sort -t $'\t' -k1,1 -o "$saida" "$saida" 2>/dev/null
     arquivos_dup=$(wc -l < "$saida" 2>/dev/null || echo 0)
     grupos_dup=$(wc -l < "$tmp_hashdup" 2>/dev/null || echo 0)
-    eazy_dup_progresso "Busca concluída" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "$arquivos_dup arquivo(s) em $grupos_dup grupo(s)"
+    eazy_dup_progresso "Comparando checksums" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "comparação concluída" 100 6 6 0
+    kill "$dup_progress_pid" 2>/dev/null || true
+    wait "$dup_progress_pid" 2>/dev/null || true
+    EAZY_DUP_PROGRESS_ASYNC=0 eazy_dup_progresso "Busca concluída" "$dup_root_label" "$total" "$candidatos_tamanho" "$candidatos_tipo" "$processados" "$candidatos_tipo" "$arquivos_dup arquivo(s) em $grupos_dup grupo(s)" 100 6 6 0
     eazy_dup_progresso_limpar
-    rm -f "$tmp_all" "$tmp_sizes" "$tmp_typed" "$tmp_hash_candidates" "$tmp_hashes" "$tmp_hashdup"
+    rm -f "$tmp_all" "$tmp_sizes" "$tmp_typed" "$tmp_hash_candidates" "$tmp_hashes" "$tmp_hashdup" "$EAZY_DUP_PROGRESS_STATE_FILE"
 }
 
 
@@ -12030,6 +12200,24 @@ eazy_lista_tipo_match_extension() {
     return 1
 }
 
+eazy_lista_filtrar_tsv_tipo() {
+    local source="$1" destination="$2" filtro="${3:-ambos}"
+    case "$filtro" in videos|audios|imgs|compactados) ;; *) cat -- "$source" > "$destination"; return $? ;; esac
+    awk -F '\t' -v filtro="$filtro" '
+        {
+            if ($3 == "d") next
+            nome = ($4 != "" ? $4 : $5)
+            n = split(tolower(nome), partes, /[.]/)
+            ext = (n > 1 ? partes[n] : "")
+            if (filtro == "videos" && ext !~ /^(mp4|wmv|flv|mkv|avi|mov|webm|m4v|mpg|mpeg|m2ts)$/) next
+            if (filtro == "audios" && ext !~ /^(mp3|m4a|wav|flac|ogg|opus|aac|wma)$/) next
+            if (filtro == "imgs" && ext !~ /^(webp|jpg|jpeg|png|gif|bmp|tif|tiff|svg)$/) next
+            if (filtro == "compactados" && ext !~ /^(zip|tar|gz|bz2|xz|rar|7z|tgz)$/) next
+            print $0
+        }
+    ' "$source" > "$destination"
+}
+
 eazy_busca_nome_ou_ext_match() {
     local name="${1##*/}" token ext
     local criteria="${2:-}"
@@ -12508,7 +12696,7 @@ obter_lista_rapida() {
         local -a ext_arr_busca
         construir_iname_array ext_arr_busca "$EXT_BUSCA"
 
-        local tmp_busca cache_key cache_file
+        local tmp_busca cache_key cache_file tmp_busca_exib
         cache_key=$(chave_cache_busca)
         cache_file="${BUSCA_CACHE_DIR}/${cache_key}.tsv"
         tmp_busca="$EAZY_TMP_DIR/eazy_busca_raw_$$"
@@ -12884,6 +13072,16 @@ NÃO = descartar
             rm -f "$_last_search_error" 2>/dev/null || true
         fi
 
+        # Filtros F4-F7 também se aplicam aos resultados em cache, sem alterar
+        # o snapshot bruto nem a tabela SQLite da Última pesquisa.
+        tmp_busca_exib="$tmp_busca"
+        case "${FILTRO_ATUAL:-ambos}" in
+            videos|audios|imgs|compactados)
+                tmp_busca_exib="${tmp_busca}.tipo-filtrado"
+                eazy_lista_filtrar_tsv_tipo "$tmp_busca" "$tmp_busca_exib" "$FILTRO_ATUAL" || : > "$tmp_busca_exib"
+                ;;
+        esac
+
         awk -F'\t' \
             -v c_vid="$C_VID" -v c_aud="$C_AUD" -v c_img="$C_IMG" -v c_zip="$C_ZIP" \
             -v c_size="$C_SIZE" -v c_reset="$C_RESET" -v modo="$MODO_ATUAL" \
@@ -12923,16 +13121,16 @@ NÃO = descartar
             if (ext ~ /^(m3u|pls|m3u8)$/) {
                 printf "%015d\t%s📜 %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_aud, nome_exib, c_reset, c_size, info, c_reset, caminho
-            } else if (ext ~ /^(mp3|m4a|wav|flac|ogg|opus)$/) {
+            } else if (ext ~ /^(mp3|m4a|wav|flac|ogg|opus|aac|wma)$/) {
                 printf "%015d\t%s🎵 %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_aud, nome_exib, c_reset, c_size, info, c_reset, caminho
-            } else if (ext ~ /^(webp|jpg|jpeg|png|gif|bmp)$/) {
+            } else if (ext ~ /^(webp|jpg|jpeg|png|gif|bmp|tif|tiff|svg)$/) {
                 printf "%015d\t%s🖼️ %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_img, nome_exib, c_reset, c_size, info, c_reset, caminho
-            } else if (ext ~ /^(zip|tar|gz|bz2|xz|rar|7z)$/) {
+            } else if (ext ~ /^(zip|tar|gz|bz2|xz|rar|7z|tgz)$/) {
                 printf "%015d\t%s📦 %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_zip, nome_exib, c_reset, c_size, info, c_reset, caminho
-            } else if (ext ~ /^(mp4|mkv|avi|mov|webm|wmv|flv|m4v|mpg|mpeg)$/) {
+            } else if (ext ~ /^(mp4|mkv|avi|mov|webm|wmv|flv|m4v|mpg|mpeg|m2ts)$/) {
                 printf "%015d\t%s🎬 %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_vid, nome_exib, c_reset, c_size, info, c_reset, caminho
             } else {
@@ -12940,8 +13138,8 @@ NÃO = descartar
                 printf "%015d\t%s📄 %-42s%s\t%s[%s]%s\t%s\n",
                     chave, c_size, nome_exib, c_reset, c_size, info, c_reset, caminho
             }
-        }' "$tmp_busca"
-        rm -f "$tmp_busca"
+        }' "$tmp_busca_exib"
+        rm -f "$tmp_busca_exib" "$tmp_busca"
         return
     fi
 
@@ -15735,8 +15933,34 @@ eazy_instalar_deb() {
     fi
 }
 
+eazy_path_to_windows() {
+    local path="${1:-}" win drive rest
+    [ -n "$path" ] || return 0
+    if command -v wslpath >/dev/null 2>&1; then
+        win=$(wslpath -w -- "$path" 2>/dev/null) || win=""
+        if [ -n "$win" ]; then
+            printf '%s\n' "$win"
+            return 0
+        fi
+    fi
+    case "$path" in
+        /mnt/[a-zA-Z]|/mnt/[a-zA-Z]/*)
+            drive="${path:5:1}"
+            rest="${path:7}"
+            drive="${drive^^}"
+            rest="${rest//\//\\}"
+            if [ -n "$rest" ]; then
+                printf '%s:\\%s\n' "$drive" "$rest"
+            else
+                printf '%s:\\\n' "$drive"
+            fi
+            ;;
+        *) printf '%s\n' 'Indisponível (fora de uma unidade Windows montada)' ;;
+    esac
+}
+
 eazy_abrir_arquivo_enter() {
-    local tocado="$1" abs op cmd
+    local tocado="$1" abs op cmd win_path
     [ -z "$tocado" ] && return 1
     if [[ "$tocado" =~ ^https?:// ]]; then
         abrir_html_ou_link "$tocado"
@@ -15765,14 +15989,19 @@ $abs" 18 78 7 \
     case "$op" in
         0|"") return 0 ;;
         3)
-            # Mostra caminho; útil para colar noutro sítio
-            if command -v whiptail >/dev/null 2>&1; then
+            # Mostra os formatos Unix e Windows; útil para copiar o caminho.
+            win_path=$(eazy_path_to_windows "$abs")
+            if command -v whiptail &>/dev/null; then
                 whiptail --title "Caminho completo" --msgbox \
 "Podes copiar (Shift+rato ou clipboard do terminal):
 
-$abs" 14 78
+Formato Unix/Linux:
+$abs
+
+Formato Windows:
+$win_path" 17 100
             else
-                printf '%s\n' "$abs"
+                printf 'Formato Unix/Linux:\n%s\n\nFormato Windows:\n%s\n' "$abs" "$win_path"
                 read -r -p "Enter..." _ || true
             fi
             return 0
@@ -18324,6 +18553,7 @@ while true; do
     FZF_PREVIEW_ARGS=()
     FZF_BORDER_LABEL_ARGS=()
     FZF_BORDER_LABEL_COLOR=""
+    IFS=$'\t' read -r FZF_BORDER_STYLE FZF_BORDER_COLOR < <(eazy_fzf_frame_style)
     EAZY_PREVIEW_ACTIVE="${PREVIEW_ATIVO:-0}"
     export EAZY_PREVIEW_ACTIVE
     export EAZY_VERSION_LABEL
@@ -18338,7 +18568,7 @@ while true; do
     fi
     if [ "${EAZY_FZF_HAS_BORDER_LABEL:-0}" = "1" ]; then
         FZF_BORDER_LABEL_ARGS=(--border-label=" $EAZY_VERSION_LABEL " --border-label-pos=-3:bottom)
-        FZF_BORDER_LABEL_COLOR=",label:#5eacd3"
+        FZF_BORDER_LABEL_COLOR=",label:${FZF_BORDER_COLOR}"
     fi
     if [ "${EAZY_FZF_HAS_FOOTER:-0}" = "1" ]; then
         FZF_FOOTER_ARGS=(--footer= --footer-border=line)
@@ -18443,7 +18673,7 @@ while true; do
         )
     else
         # Alt+Enter aceita a seleção múltipla; não depende de --expect.
-        FZF_ALT_ENTER_BIND=(--bind="alt-enter:execute-silent(touch -- $EAZY_ALT_ENTER_FILE)+accept" --bind="ctrl-space:execute-silent(touch -- $EAZY_ALT_ENTER_FILE)+accept" --bind="f6:execute-silent(touch -- $EAZY_ALT_ENTER_FILE)+accept")
+        FZF_ALT_ENTER_BIND=(--bind="alt-enter:execute-silent(touch -- $EAZY_ALT_ENTER_FILE)+accept" --bind="ctrl-space:execute-silent(touch -- $EAZY_ALT_ENTER_FILE)+accept")
         # Seleção normal: Espaço/Tab marcam arquivos ou diretórios e atualizam Sel.
         FZF_NORMAL_SELECT_BINDS=(
             --bind='space:execute-silent(bash -c '\''eazy_toggle_global_item "$1"'\'' -- {})+toggle+transform-header(eazy_status_header)'
@@ -18533,13 +18763,13 @@ while true; do
         --delimiter='\t' \
         --with-nth=2,3 \
         --layout=reverse \
-        --border=rounded \
+        --border="$FZF_BORDER_STYLE" \
         --margin=1,2 \
         --padding=1 \
         --info=inline \
         --pointer="▶" \
         --marker="✓" \
-        --color="bg+:#2b2b2b,border:#5eacd3,header:#85c1dc,prompt:#98c379,pointer:#ffd700,marker:#ffd700,hl:#000000:reverse,hl+:#000000:reverse,info:#5eacd3,preview-fg:#d4d4d4,preview-bg:#1e1e1e${FZF_BORDER_LABEL_COLOR}" \
+        --color="bg+:#2b2b2b,border:${FZF_BORDER_COLOR},header:#85c1dc,prompt:#98c379,pointer:#ffd700,marker:#ffd700,hl:#000000:reverse,hl+:#000000:reverse,info:#5eacd3,preview-fg:#d4d4d4,preview-bg:#1e1e1e${FZF_BORDER_LABEL_COLOR}" \
         --header="$TEXTO_HEADER" \
         --prompt="$TEXTO_PROMPT" \
         --no-sort \

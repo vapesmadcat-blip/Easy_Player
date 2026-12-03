@@ -1,11 +1,12 @@
-eazy 5.3.0 rev.17 — Navegador e Reprodutor Multimídia
+eazy 5.3.0 rev.22 — Navegador e Reprodutor Multimídia
 Made by John B Kersting  ·  F10 = esta ajuda
 ════════════════════════════════════════════════════════════════════
 
 NAVEGAÇÃO, FILTROS E BUSCA
 ──────────────────────────
   Enter              Tocar item sob o cursor / entrar em pasta / abrir playlist
-  Ctrl+Espaço / F6   Seleção inteira (Alt+Enter se o terminal permitir)
+  Enter > Mostrar caminho  Exibe os formatos Unix/Linux e Windows (ex.: C:\...)
+  Ctrl+Espaço        Seleção inteira (Alt+Enter se o terminal permitir)
   Tab / Espaço       Marcar item; em pasta, soma recursiva aparece no indicador Dir
   Ctrl-A             Selecionar todos (fora de Duplicados)
   Ctrl-R             Inverter a seleção
@@ -20,7 +21,8 @@ NAVEGAÇÃO, FILTROS E BUSCA
   HD livre/total     Espaço livre / capacidade do filesystem da pasta atual
                      Ex.: /mnt/c/... consulta o mount de /mnt/c; /home usa o de /home
   F3                 Alternar visualização tela cheia/janela
-  F4/F5/F6/F7        Filtrar áudio/vídeo/imagens/compactados
+  F4/F5/F6/F7        Filtrar áudio/vídeo/imagens/compactados (também na busca e listas)
+  Listas / Histórico Moldura dupla dourada; navegação normal mantém moldura azul arredondada
   F8                 Alternar entre filtro atual e TODOS
   Page Up/Down       Rolar a página
   Alt+0              Tela do terminal (log real por trás do fzf) + pausa
@@ -54,6 +56,7 @@ DUPLICADOS E PROGRESSO
   ● vermelho         Amostra fixa criada pelo F12
   ✓ amarelo          Seleção ativa (Enter, Del, copiar, mover)
   Progresso          Inventário, hashes e consolidação
+  Gauges             Pulso de atividade, progresso da etapa e progresso geral da operação
 
 FILAS, PLAYLISTS E AÇÕES
 ────────────────────────
